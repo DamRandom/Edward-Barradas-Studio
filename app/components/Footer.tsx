@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { SOCIAL_LINKS, SITE_META } from "@/app/constants/site";
+import { SOCIAL_LINKS } from "@/app/constants/site";
 import { SocialIcon } from "./ui/SocialIcon";
 
 export default function Footer() {

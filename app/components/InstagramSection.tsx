@@ -51,17 +51,17 @@ export default function InstagramSection({ posts }: InstagramSectionProps) {
           <div className="flex items-center gap-4">
             <div className="w-12 h-px bg-accent-gold" />
             <a
-              href="https://instagram.com/edwardbarradas"
+              href="https://instagram.com/fragmentsofed"
               target="_blank"
               rel="noreferrer"
               className="text-[10px] uppercase tracking-[0.3em] text-foreground/50 hover:text-foreground transition-colors"
             >
-              @edwardbarradas
+              @fragmentsofed
             </a>
           </div>
         </motion.div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
           {posts.map((post, i) => (
             <motion.a
               key={post._id}
@@ -79,7 +79,7 @@ export default function InstagramSection({ posts }: InstagramSectionProps) {
                   src={post.image}
                   alt="Instagram post"
                   fill
-                  sizes="(min-width: 768px) 33vw, 50vw"
+                  sizes="(min-width: 768px) 25vw, 50vw"
                   className="object-cover transition-transform duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02]"
                 />
               </div>

@@ -51,7 +51,7 @@ export const siteSettingsQuery = groq`*[_type == "siteSettings"][0] {
   "aboutBackground": aboutBackground.asset->url
 }`
 
-export const instagramPostsQuery = groq`*[_type == "instagramPost" && isActive == true] | order(publishedAt desc)[0...6] {
+export const instagramPostsQuery = groq`*[_type == "instagramPost" && isActive == true] | order(publishedAt desc)[0...8] {
   _id,
   "image": image.asset->url,
   url,

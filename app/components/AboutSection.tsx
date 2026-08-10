@@ -60,7 +60,7 @@ export default function AboutSection({ siteSettings }: AboutSectionProps) {
               On desktop: side-by-side 50/50 split. */}
           <div className="flex flex-col lg:flex-row">
             {/* Portrait */}
-            <div className="w-full lg:w-1/2 relative aspect-[3/4] lg:aspect-auto lg:min-h-[520px]">
+            <div className="w-full lg:w-1/2 relative aspect-3/4 lg:aspect-auto lg:min-h-130">
               <Image
                 src={siteSettings?.aboutPortrait ?? FALLBACK_PORTRAIT}
                 alt="Edward Barradas portrait"
@@ -68,7 +68,7 @@ export default function AboutSection({ siteSettings }: AboutSectionProps) {
                 sizes="(min-width: 1024px) 50vw, 100vw"
                 className="object-cover saturate-[0.85] sepia-[0.1]"
               />
-              <div className="absolute inset-0 bg-foreground/[0.02]" />
+              <div className="absolute inset-0 bg-foreground/2" />
             </div>
 
             {/* Text */}

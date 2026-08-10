@@ -27,7 +27,7 @@ export const SERVICES = [
     number: "02",
     title: "Fotografía Comercial",
     description:
-      "Contenido visual para marcas, productos y proyectos editoriales que buscan claridad, consistencia e identidad visual refinada.",
+      "Contenido visual para marcas y proyectos editoriales que buscan claridad, consistencia e identidad visual refinada.",
   },
   {
     number: "03",
