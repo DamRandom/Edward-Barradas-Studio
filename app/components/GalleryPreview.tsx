@@ -13,16 +13,18 @@ interface GalleryPreviewProps {
 
 export default function GalleryPreview({ collections }: GalleryPreviewProps) {
   const [index, setIndex] = useState(0);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const isMobile = useIsMobile();
 
-  // Auto-advance carousel on mobile
+  // Auto-advance carousel on mobile (paused if any folder modal is open or card touched/hovered)
   useEffect(() => {
-    if (!isMobile || !collections?.length) return;
+    if (!isMobile || !collections?.length || isModalOpen || isPaused) return;
     const interval = setInterval(() => {
       setIndex((prev) => (prev + 1) % collections.length);
     }, 4000);
     return () => clearInterval(interval);
-  }, [isMobile, collections]);
+  }, [isMobile, collections, isModalOpen, isPaused]);
 
   const isEmpty = !collections?.length;
 
@@ -68,7 +70,11 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
             {collections
               .filter((item): item is SanityCollection & { src: string } => !!item.src)
               .map((item) => (
-                <CollectionCard key={item._id} item={item} />
+                <CollectionCard
+                  key={item._id}
+                  item={item}
+                  onOpenStateChange={setIsModalOpen}
+                />
               ))}
           </div>
         )}
@@ -81,7 +87,13 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
           if (!withCover.length) return null;
           const safeIndex = index % withCover.length;
           return (
-          <div className="relative">
+          <div
+            className="relative"
+            onTouchStart={() => setIsPaused(true)}
+            onTouchEnd={() => setIsPaused(false)}
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
             <div className="overflow-hidden">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -92,7 +104,10 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
                   transition={{ duration: 0.5, ease: "easeOut" }}
                 >
                   <div className="max-w-[90vw] mx-auto">
-                    <CollectionCard item={withCover[safeIndex]} />
+                    <CollectionCard
+                      item={withCover[safeIndex]}
+                      onOpenStateChange={setIsModalOpen}
+                    />
                   </div>
                 </motion.div>
               </AnimatePresence>
@@ -138,3 +153,4 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
     </section>
   );
 }
+

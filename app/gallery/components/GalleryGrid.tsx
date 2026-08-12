@@ -135,7 +135,7 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
               filteredCollections.length === 0 ? (
                 <EmptySearch onReset={resetFilters} />
               ) : (
-                <div className="columns-1 sm:columns-2 lg:columns-3 gap-4 sm:gap-5 lg:gap-6 space-y-4 sm:space-y-5 lg:space-y-6">
+                <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 lg:gap-5 space-y-3 sm:space-y-4 lg:space-y-5">
                   {filteredCollections.map((item, i) => (
                     <CollectionCard
                       key={item._id ?? item.name}
@@ -152,7 +152,7 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
               filteredItems.length === 0 ? (
                 <EmptySearch onReset={resetFilters} />
               ) : (
-                <div className="columns-1 sm:columns-2 lg:columns-3 gap-4 sm:gap-5 lg:gap-6 space-y-4 sm:space-y-5 lg:space-y-6">
+                <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 lg:gap-5 space-y-3 sm:space-y-4 lg:space-y-5">
                   {filteredItems.map((item, i) => (
                     <MasonryCard
                       key={item.id}

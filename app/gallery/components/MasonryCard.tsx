@@ -54,7 +54,7 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
   return (
     <article
       onClick={onClick}
-      className="break-inside-avoid mb-5 sm:mb-6 group relative bg-background border border-black/[0.06] overflow-hidden cursor-pointer transition-all duration-500 hover:border-black/20 hover:shadow-lg"
+      className="break-inside-avoid mb-3 sm:mb-4 group relative bg-background border border-black/[0.06] overflow-hidden cursor-pointer transition-all duration-500 hover:border-black/20 hover:shadow-md"
     >
       {/* Photo — natural aspect ratio via next/image width+height=responsive */}
       <div className="relative w-full overflow-hidden bg-black/5">
@@ -64,7 +64,7 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
           width={800}
           height={1000}
           className="w-full h-auto object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02]"
-          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+          sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           loading="lazy"
         />
 
@@ -82,7 +82,7 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
       </div>
 
       {/* Info & actions */}
-      <div className="p-4 flex flex-col gap-2 bg-background">
+      <div className="px-3 py-2.5 flex flex-col gap-1.5 bg-background">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-serif text-sm font-normal text-foreground group-hover:text-accent-gold transition-colors duration-300">
             {item.title}
