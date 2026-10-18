@@ -27,27 +27,7 @@ export const instagramPostType = defineType({
       description: "Ejemplo: https://www.instagram.com/p/C1X.../",
       validation: (rule) => rule.required(),
     }),
-    defineField({
-      name: "likes",
-      title: "Número de Likes",
-      type: "number",
-      initialValue: 0,
-      validation: (rule) => rule.min(0).integer(),
-    }),
-    defineField({
-      name: "comments",
-      title: "Número de Comentarios",
-      type: "number",
-      initialValue: 0,
-      validation: (rule) => rule.min(0).integer(),
-    }),
-    defineField({
-      name: "reposts",
-      title: "Número de Reposts / Shares",
-      type: "number",
-      initialValue: 0,
-      validation: (rule) => rule.min(0).integer(),
-    }),
+
     defineField({
       name: "publishedAt",
       title: "Fecha de Publicación original",
@@ -66,13 +46,12 @@ export const instagramPostType = defineType({
     select: {
       title: "title",
       media: "image",
-      likes: "likes",
       isActive: "isActive",
     },
-    prepare({ title, media, likes, isActive }) {
+    prepare({ title, media, isActive }) {
       return {
         title: title,
-        subtitle: `${likes} Likes ${isActive ? "• Activo" : "• Oculto"}`,
+        subtitle: isActive ? "• Activo" : "• Oculto",
         media,
       };
     },

@@ -4,10 +4,12 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { SOCIAL_LINKS } from "@/app/constants/site";
 import { SocialIcon } from "@/app/components/ui/SocialIcon";
+import LoadingSpinner from "@/app/components/ui/LoadingSpinner";
 
 interface GallerySidebarProps {
   viewMode: "collections" | "feed";
   onViewModeChange: (mode: "collections" | "feed") => void;
+  isTransitioning?: boolean;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   resultCount: number;
@@ -17,6 +19,7 @@ interface GallerySidebarProps {
 export default function GallerySidebar({
   viewMode,
   onViewModeChange,
+  isTransitioning = false,
   searchQuery,
   onSearchChange,
   resultCount,
@@ -60,14 +63,18 @@ export default function GallerySidebar({
             {(["feed", "collections"] as const).map((mode) => (
               <button
                 key={mode}
+                disabled={isTransitioning}
                 onClick={() => onViewModeChange(mode)}
-                className={`py-2 px-2 text-[8.5px] uppercase tracking-widest transition-all duration-300 ${
+                className={`py-2 px-2 text-[8.5px] uppercase tracking-widest transition-all duration-300 flex items-center justify-center gap-1.5 ${
                   viewMode === mode
                     ? "bg-foreground text-background font-semibold shadow-xs"
                     : "text-foreground/60 hover:text-foreground"
-                }`}
+                } ${isTransitioning ? "cursor-not-allowed opacity-75" : ""}`}
               >
-                {mode === "feed" ? "Todas las Fotos" : "Por Colección"}
+                {isTransitioning && viewMode !== mode && (
+                  <LoadingSpinner size="xs" className="inline-flex mr-1" showBrandText={false} />
+                )}
+                <span>{mode === "feed" ? "Todas las Fotos" : "Por Colección"}</span>
               </button>
             ))}
           </div>

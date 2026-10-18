@@ -42,7 +42,4 @@ export interface InstagramPost {
   _id: string;
   image: string;
   url: string;
-  likes: number;
-  comments: number;
-  reposts: number;
 }

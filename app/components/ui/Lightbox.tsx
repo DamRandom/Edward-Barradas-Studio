@@ -41,6 +41,7 @@ export default function Lightbox({
   const [viewMode, setViewMode] = useState<"grid" | "photo">(defaultViewMode);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isImageLoading, setIsImageLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
@@ -50,6 +51,8 @@ export default function Lightbox({
       setViewMode(defaultViewMode);
       setCurrentIndex(initialIndex);
       setIsZoomed(false);
+      setIsImageLoading(true);
+      setHasError(false);
     }
   }, [isOpen, initialIndex, defaultViewMode]);
 
@@ -68,6 +71,7 @@ export default function Lightbox({
   // Reset loading state on slide change
   useEffect(() => {
     setIsImageLoading(true);
+    setHasError(false);
   }, [currentIndex]);
 
   // Keyboard navigation
@@ -181,37 +185,17 @@ export default function Lightbox({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-5 pb-12">
               {photos.map((photo, idx) => (
-                <motion.div
+                <LightboxThumbnail
                   key={photo.url + idx}
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.4) }}
-                  onClick={() => {
+                  photo={photo}
+                  idx={idx}
+                  photosLength={photos.length}
+                  collectionName={collectionName}
+                  onSelect={() => {
                     setCurrentIndex(idx);
                     setViewMode("photo");
                   }}
-                  className="group relative aspect-[3/4] overflow-hidden border border-black/10 dark:border-white/10 bg-black/5 cursor-pointer rounded-xs hover:border-accent-gold transition-all duration-300 shadow-xs hover:shadow-lg"
-                >
-                  <Image
-                    src={photo.url}
-                    alt={photo.title ?? collectionName ?? `Foto ${idx + 1}`}
-                    fill
-                    sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
-                    className="object-cover saturate-[0.95] group-hover:scale-105 group-hover:saturate-100 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                  />
-
-                  {/* Dark gradient overlay on hover */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3 pointer-events-none">
-                    <span className="text-white text-[9px] uppercase tracking-[0.25em] font-light">
-                      Ver foto {idx + 1} / {photos.length}
-                    </span>
-                    {photo.tags && photo.tags.length > 0 && (
-                      <span className="text-white/60 text-[8px] uppercase tracking-wider line-clamp-1 mt-0.5">
-                        {photo.tags.slice(0, 2).join(" • ")}
-                      </span>
-                    )}
-                  </div>
-                </motion.div>
+                />
               ))}
             </div>
           </div>
@@ -224,42 +208,68 @@ export default function Lightbox({
             <div className="flex-1 w-full flex items-center justify-center p-4 md:p-12 relative overflow-hidden pointer-events-none">
               <div className="relative w-full h-full flex items-center justify-center pointer-events-auto">
                 {/* Loading spinner */}
-                {isImageLoading && (
+                {isImageLoading && !hasError && (
                   <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-                    <LoadingSpinner size="md" />
+                    <LoadingSpinner size="md" label="Cargando fotografía..." />
                   </div>
                 )}
 
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={currentIndex}
-                    initial={{ opacity: 0, filter: "blur(6px)", scale: 0.98 }}
-                    animate={{
-                      opacity: 1,
-                      filter: "blur(0px)",
-                      scale: isZoomed ? 2 : 1,
-                      x: isZoomed ? `${50 - mousePos.x}%` : "0%",
-                      y: isZoomed ? `${50 - mousePos.y}%` : "0%",
-                    }}
-                    exit={{ opacity: 0, filter: "blur(6px)", scale: 0.98 }}
-                    transition={{ duration: 0.35, ease: "easeOut" }}
-                    className={`relative w-full h-full flex items-center justify-center ${
-                      isZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
-                    }`}
-                    onClick={() => setIsZoomed((z) => !z)}
-                    onMouseMove={handleMouseMove}
-                  >
-                    <Image
-                      src={currentPhoto.url}
-                      alt={currentPhoto.title ?? collectionName ?? `Photo ${currentIndex + 1}`}
-                      fill
-                      className="object-contain saturate-[0.95]"
-                      sizes="100vw"
-                      priority
-                      onLoad={() => setIsImageLoading(false)}
-                    />
-                  </motion.div>
-                </AnimatePresence>
+                {/* Error fallback */}
+                {hasError && (
+                  <div className="flex flex-col items-center justify-center py-12 px-6 text-center border border-black/10 dark:border-white/10 rounded-xs bg-background/50 max-w-sm mx-auto z-10">
+                    <p className="text-[10px] uppercase tracking-[0.3em] text-foreground/50 mb-3">
+                      No fue posible cargar la fotografía
+                    </p>
+                    <button
+                      onClick={() => {
+                        setHasError(false);
+                        setIsImageLoading(true);
+                      }}
+                      className="text-[9px] uppercase tracking-[0.25em] text-accent-gold underline hover:text-foreground transition-colors"
+                    >
+                      Reintentar
+                    </button>
+                  </div>
+                )}
+
+                {!hasError && (
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={currentIndex}
+                      initial={{ opacity: 0, filter: "blur(6px)", scale: 0.98 }}
+                      animate={{
+                        opacity: isImageLoading ? 0 : 1,
+                        filter: "blur(0px)",
+                        scale: isZoomed ? 2 : 1,
+                        x: isZoomed ? `${50 - mousePos.x}%` : "0%",
+                        y: isZoomed ? `${50 - mousePos.y}%` : "0%",
+                      }}
+                      exit={{ opacity: 0, filter: "blur(6px)", scale: 0.98 }}
+                      transition={{ duration: 0.35, ease: "easeOut" }}
+                      className={`relative w-full h-full flex items-center justify-center ${
+                        isZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+                      }`}
+                      onClick={() => {
+                        if (!isImageLoading) setIsZoomed((z) => !z);
+                      }}
+                      onMouseMove={handleMouseMove}
+                    >
+                      <Image
+                        src={currentPhoto.url}
+                        alt={currentPhoto.title ?? collectionName ?? `Photo ${currentIndex + 1}`}
+                        fill
+                        className="object-contain saturate-[0.95]"
+                        sizes="100vw"
+                        priority
+                        onLoad={() => setIsImageLoading(false)}
+                        onError={() => {
+                          setIsImageLoading(false);
+                          setHasError(true);
+                        }}
+                      />
+                    </motion.div>
+                  </AnimatePresence>
+                )}
 
                 {/* Navigation arrows */}
                 {hasMultiple && !isZoomed && (
@@ -349,6 +359,61 @@ export default function Lightbox({
         )}
       </motion.div>
     </div>
+  );
+}
+
+function LightboxThumbnail({
+  photo,
+  idx,
+  photosLength,
+  collectionName,
+  onSelect,
+}: {
+  photo: LightboxPhoto;
+  idx: number;
+  photosLength: number;
+  collectionName?: string;
+  onSelect: () => void;
+}) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.4) }}
+      onClick={onSelect}
+      className="group relative aspect-[3/4] overflow-hidden border border-black/10 dark:border-white/10 bg-black/5 cursor-pointer rounded-xs hover:border-accent-gold transition-all duration-300 shadow-xs hover:shadow-lg"
+    >
+      {!loaded && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/[0.03]">
+          <LoadingSpinner size="sm" />
+        </div>
+      )}
+      <Image
+        src={photo.url}
+        alt={photo.title ?? collectionName ?? `Foto ${idx + 1}`}
+        fill
+        sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
+        className={`object-cover saturate-[0.95] group-hover:scale-105 group-hover:saturate-100 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+      />
+
+      {/* Dark gradient overlay on hover */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3 pointer-events-none">
+        <span className="text-white text-[9px] uppercase tracking-[0.25em] font-light">
+          Ver foto {idx + 1} / {photosLength}
+        </span>
+        {photo.tags && photo.tags.length > 0 && (
+          <span className="text-white/60 text-[8px] uppercase tracking-wider line-clamp-1 mt-0.5">
+            {photo.tags.slice(0, 2).join(" • ")}
+          </span>
+        )}
+      </div>
+    </motion.div>
   );
 }
 

@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useTransition, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import GallerySidebar from "./GallerySidebar";
 import MasonryCard from "./MasonryCard";
 import PhotoLightbox from "./PhotoLightbox";
 import CollectionCard from "@/app/components/ui/CollectionCard";
+import LoadingSpinner from "@/app/components/ui/LoadingSpinner";
 import type { SanityCollection, FeedItem } from "@/app/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -27,8 +29,24 @@ interface GalleryGridProps {
 
 export default function GalleryGrid({ collections }: GalleryGridProps) {
   const [viewMode, setViewMode] = useState<"collections" | "feed">("feed");
+  const [targetMode, setTargetMode] = useState<"collections" | "feed">("feed");
+  const [isSwitching, setIsSwitching] = useState(false);
+  const [, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState("");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const handleViewModeChange = (mode: "collections" | "feed") => {
+    if (mode === viewMode || isSwitching) return;
+    setTargetMode(mode);
+    setIsSwitching(true);
+    startTransition(() => {
+      setViewMode(mode);
+    });
+  };
+
+  useEffect(() => {
+    setIsSwitching(false);
+  }, [viewMode]);
 
   // ── Flat feed: cover image + individual photos per collection ──────────────
   const allFeedItems = useMemo<FeedItem[]>(() => {
@@ -109,7 +127,8 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
           {/* Sidebar */}
           <GallerySidebar
             viewMode={viewMode}
-            onViewModeChange={setViewMode}
+            onViewModeChange={handleViewModeChange}
+            isTransitioning={isSwitching}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             resultCount={resultCount}
@@ -130,38 +149,70 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
               </div>
             )}
 
-            {/* Collections view */}
-            {!isEmpty && viewMode === "collections" && (
-              filteredCollections.length === 0 ? (
-                <EmptySearch onReset={resetFilters} />
-              ) : (
-                <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 lg:gap-5 space-y-3 sm:space-y-4 lg:space-y-5">
-                  {filteredCollections.map((item, i) => (
-                    <CollectionCard
-                      key={item._id ?? item.name}
-                      item={item}
-                      aspectRatio={ASPECT_RATIOS[i % ASPECT_RATIOS.length]}
+            {!isEmpty && (
+              <AnimatePresence mode="wait">
+                {isSwitching ? (
+                  <motion.div
+                    key="switching-loader"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="py-28 flex flex-col items-center justify-center min-h-[400px]"
+                  >
+                    <LoadingSpinner
+                      size="md"
+                      label={
+                        targetMode === "collections"
+                          ? "Cargando colecciones..."
+                          : "Cargando archivo fotográfico..."
+                      }
                     />
-                  ))}
-                </div>
-              )
-            )}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={viewMode}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.25, ease: "easeOut" }}
+                  >
+                    {/* Collections view */}
+                    {viewMode === "collections" && (
+                      filteredCollections.length === 0 ? (
+                        <EmptySearch onReset={resetFilters} />
+                      ) : (
+                        <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 lg:gap-5 space-y-3 sm:space-y-4 lg:space-y-5">
+                          {filteredCollections.map((item, i) => (
+                            <CollectionCard
+                              key={item._id ?? item.name}
+                              item={item}
+                              aspectRatio={ASPECT_RATIOS[i % ASPECT_RATIOS.length]}
+                            />
+                          ))}
+                        </div>
+                      )
+                    )}
 
-            {/* Feed view */}
-            {!isEmpty && viewMode === "feed" && (
-              filteredItems.length === 0 ? (
-                <EmptySearch onReset={resetFilters} />
-              ) : (
-                <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 lg:gap-5 space-y-3 sm:space-y-4 lg:space-y-5">
-                  {filteredItems.map((item, i) => (
-                    <MasonryCard
-                      key={item.id}
-                      item={item}
-                      onClick={() => setLightboxIndex(i)}
-                    />
-                  ))}
-                </div>
-              )
+                    {/* Feed view */}
+                    {viewMode === "feed" && (
+                      filteredItems.length === 0 ? (
+                        <EmptySearch onReset={resetFilters} />
+                      ) : (
+                        <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3 sm:gap-4 lg:gap-5 space-y-3 sm:space-y-4 lg:space-y-5">
+                          {filteredItems.map((item, i) => (
+                            <MasonryCard
+                              key={item.id}
+                              item={item}
+                              onClick={() => setLightboxIndex(i)}
+                            />
+                          ))}
+                        </div>
+                      )
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             )}
           </div>
         </div>

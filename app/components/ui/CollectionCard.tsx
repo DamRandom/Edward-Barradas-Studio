@@ -4,6 +4,7 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import Lightbox from "./Lightbox";
+import LoadingSpinner from "./LoadingSpinner";
 import type { SanityCollection } from "@/app/types";
 
 interface CollectionCardProps {
@@ -20,6 +21,7 @@ export default function CollectionCard({
   onOpenStateChange,
 }: CollectionCardProps) {
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
 
   const handleOpen = () => {
     setIsLightboxOpen(true);
@@ -55,12 +57,21 @@ export default function CollectionCard({
         onClick={handleOpen}
       >
         <div className={`relative ${aspectRatio} overflow-hidden border border-black/[0.06] bg-black/5`}>
+          {!isImageLoaded && (
+            <div className="absolute inset-0 z-5 flex items-center justify-center bg-black/[0.03]">
+              <LoadingSpinner size="sm" />
+            </div>
+          )}
           <Image
             src={item.src}
             alt={item.name}
             fill
             sizes="(min-width:1024px) 33vw, 85vw"
-            className="object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] saturate-[0.9] group-hover:scale-[1.06] group-hover:saturate-110"
+            className={`object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] saturate-[0.9] group-hover:scale-[1.06] group-hover:saturate-110 ${
+              isImageLoaded ? "opacity-100" : "opacity-0"
+            }`}
+            onLoad={() => setIsImageLoaded(true)}
+            onError={() => setIsImageLoaded(true)}
           />
 
           {/* Editorial overlay — visible by default, fades on hover to reveal photo */}

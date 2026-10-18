@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useIsMobile } from "@/app/hooks/useMediaQuery";
+import LoadingSpinner from "./ui/LoadingSpinner";
 import type { SanitySiteSettings } from "@/app/types";
 
 interface AboutSectionProps {
@@ -16,6 +17,7 @@ const FALLBACK_PORTRAIT = "/images/about.jpg";
 export default function AboutSection({ siteSettings }: AboutSectionProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
+  const [portraitLoaded, setPortraitLoaded] = useState(false);
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -60,13 +62,22 @@ export default function AboutSection({ siteSettings }: AboutSectionProps) {
               On desktop: side-by-side 50/50 split. */}
           <div className="flex flex-col lg:flex-row">
             {/* Portrait */}
-            <div className="w-full lg:w-1/2 relative aspect-3/4 lg:aspect-auto lg:min-h-130">
+            <div className="w-full lg:w-1/2 relative aspect-3/4 lg:aspect-auto lg:min-h-130 bg-black/5 overflow-hidden">
+              {!portraitLoaded && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/[0.03]">
+                  <LoadingSpinner size="sm" />
+                </div>
+              )}
               <Image
                 src={siteSettings?.aboutPortrait ?? FALLBACK_PORTRAIT}
                 alt="Edward Barradas portrait"
                 fill
                 sizes="(min-width: 1024px) 50vw, 100vw"
-                className="object-cover saturate-[0.85] sepia-[0.1]"
+                className={`object-cover saturate-[0.85] sepia-[0.1] transition-all duration-700 ${
+                  portraitLoaded ? "opacity-100" : "opacity-0"
+                }`}
+                onLoad={() => setPortraitLoaded(true)}
+                onError={() => setPortraitLoaded(true)}
               />
               <div className="absolute inset-0 bg-foreground/2" />
             </div>

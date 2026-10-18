@@ -1,8 +1,9 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
+import LoadingSpinner from "@/app/components/ui/LoadingSpinner";
 import type { FeedItem } from "@/app/types";
 
 interface PhotoLightboxProps {
@@ -20,7 +21,14 @@ export default function PhotoLightbox({
   currentIndex,
   onNavigate,
 }: PhotoLightboxProps) {
+  const [isImageLoading, setIsImageLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const currentItem = items[currentIndex];
+
+  useEffect(() => {
+    setIsImageLoading(true);
+    setHasError(false);
+  }, [currentIndex]);
 
   const handlePrev = () =>
     onNavigate(currentIndex > 0 ? currentIndex - 1 : items.length - 1);
@@ -86,15 +94,55 @@ export default function PhotoLightbox({
           onClick={(e) => e.stopPropagation()}
         >
           {/* Photo */}
-          <div className="relative max-h-[75vh] w-full flex items-center justify-center overflow-hidden">
-            <Image
-              src={currentItem.url}
-              alt={currentItem.title}
-              width={1200}
-              height={900}
-              className="max-h-[75vh] max-w-full w-auto h-auto object-contain rounded-sm shadow-2xl"
-              priority
-            />
+          <div className="relative min-h-[45vh] sm:min-h-[55vh] max-h-[75vh] w-full flex items-center justify-center overflow-hidden">
+            {/* Loading spinner */}
+            {isImageLoading && !hasError && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                <LoadingSpinner size="md" label="Cargando fotografía..." />
+              </div>
+            )}
+
+            {/* Error fallback */}
+            {hasError && (
+              <div className="flex flex-col items-center justify-center py-16 px-6 text-center border border-white/10 rounded-xs bg-white/5 max-w-md mx-auto">
+                <p className="text-[10px] uppercase tracking-[0.3em] text-white/50 mb-3">
+                  No fue posible cargar la fotografía
+                </p>
+                <button
+                  onClick={() => {
+                    setHasError(false);
+                    setIsImageLoading(true);
+                  }}
+                  className="text-[9px] uppercase tracking-[0.25em] text-accent-gold underline hover:text-white transition-colors"
+                >
+                  Reintentar
+                </button>
+              </div>
+            )}
+
+            {!hasError && (
+              <motion.div
+                key={currentItem.url}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: isImageLoading ? 0 : 1 }}
+                transition={{ duration: 0.35, ease: "easeOut" }}
+                className="w-full h-full flex items-center justify-center"
+              >
+                <Image
+                  src={currentItem.url}
+                  alt={currentItem.title}
+                  width={1200}
+                  height={900}
+                  className="max-h-[75vh] max-w-full w-auto h-auto object-contain rounded-sm shadow-2xl"
+                  priority
+                  onLoad={() => setIsImageLoading(false)}
+                  onError={() => {
+                    setIsImageLoading(false);
+                    setHasError(true);
+                  }}
+                />
+              </motion.div>
+            )}
           </div>
 
           {/* Details & actions */}

@@ -2,10 +2,26 @@
 
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useIsMobile } from "@/app/hooks/useMediaQuery";
 import CollectionCard from "./ui/CollectionCard";
+import LoadingSpinner from "./ui/LoadingSpinner";
 import type { SanityCollection } from "@/app/types";
+
+const slideVariants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? 50 : direction < 0 ? -50 : 0,
+    opacity: 0,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? -50 : direction < 0 ? 50 : 0,
+    opacity: 0,
+  }),
+};
 
 interface GalleryPreviewProps {
   collections: SanityCollection[];
@@ -13,20 +29,65 @@ interface GalleryPreviewProps {
 
 export default function GalleryPreview({ collections }: GalleryPreviewProps) {
   const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const isDraggingRef = useRef(false);
   const isMobile = useIsMobile();
 
-  // Auto-advance carousel on mobile (paused if any folder modal is open or card touched/hovered)
-  useEffect(() => {
-    if (!isMobile || !collections?.length || isModalOpen || isPaused) return;
-    const interval = setInterval(() => {
-      setIndex((prev) => (prev + 1) % collections.length);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [isMobile, collections, isModalOpen, isPaused]);
+  // Filter collections with cover image
+  const validCollections = (collections || []).filter(
+    (item): item is SanityCollection & { src: string } => !!item.src
+  );
+  const total = validCollections.length;
+  const safeIndex = total > 0 ? Math.min(Math.max(0, index), total - 1) : 0;
 
-  const isEmpty = !collections?.length;
+  // Auto-advance carousel on mobile (paused if any modal is open, or card touched/hovered/dragged)
+  useEffect(() => {
+    if (!isMobile || total <= 1 || isModalOpen || isPaused) return;
+    const interval = setInterval(() => {
+      setDirection(1);
+      setIndex((prev) => (prev + 1) % total);
+    }, 4500);
+    return () => clearInterval(interval);
+  }, [isMobile, total, isModalOpen, isPaused]);
+
+  const handleNext = () => {
+    if (safeIndex < total - 1) {
+      setDirection(1);
+      setIndex(safeIndex + 1);
+    }
+  };
+
+  const handlePrev = () => {
+    if (safeIndex > 0) {
+      setDirection(-1);
+      setIndex(safeIndex - 1);
+    }
+  };
+
+  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: { offset: { x: number; y: number }; velocity: { x: number; y: number } }) => {
+    setTimeout(() => {
+      isDraggingRef.current = false;
+    }, 120);
+    setIsPaused(false);
+
+    const { offset, velocity } = info;
+    const swipeDistanceThreshold = 40;
+    const swipeVelocityThreshold = 350;
+
+    // Swiped left (finger moved right to left) -> Next collection
+    if ((offset.x < -swipeDistanceThreshold || velocity.x < -swipeVelocityThreshold) && offset.x < -15) {
+      handleNext();
+    }
+    // Swiped right (finger moved left to right) -> Previous collection
+    else if ((offset.x > swipeDistanceThreshold || velocity.x > swipeVelocityThreshold) && offset.x > 15) {
+      handlePrev();
+    }
+  };
+
+  const isEmpty = total === 0;
 
   return (
     <section id="gallery" className="bg-background py-32 md:py-44 border-t border-black/6">
@@ -67,45 +128,59 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
         {/* Desktop grid */}
         {!isMobile && !isEmpty && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-12">
-            {collections
-              .filter((item): item is SanityCollection & { src: string } => !!item.src)
-              .map((item) => (
-                <CollectionCard
-                  key={item._id}
-                  item={item}
-                  onOpenStateChange={setIsModalOpen}
-                />
-              ))}
+            {validCollections.map((item) => (
+              <CollectionCard
+                key={item._id}
+                item={item}
+                onOpenStateChange={setIsModalOpen}
+              />
+            ))}
           </div>
         )}
 
         {/* Mobile carousel — only collections that have a cover image */}
-        {isMobile && !isEmpty && (() => {
-          const withCover = collections.filter(
-            (item): item is SanityCollection & { src: string } => !!item.src
-          );
-          if (!withCover.length) return null;
-          const safeIndex = index % withCover.length;
-          return (
+        {isMobile && !isEmpty && (
           <div
-            className="relative"
+            className="relative select-none"
             onTouchStart={() => setIsPaused(true)}
             onTouchEnd={() => setIsPaused(false)}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
             <div className="overflow-hidden">
-              <AnimatePresence mode="wait">
+              <AnimatePresence mode="wait" custom={direction} initial={false}>
                 <motion.div
                   key={safeIndex}
-                  initial={{ opacity: 0, x: 30 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -30 }}
-                  transition={{ duration: 0.5, ease: "easeOut" }}
+                  custom={direction}
+                  variants={slideVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{
+                    x: { type: "spring", stiffness: 320, damping: 32 },
+                    opacity: { duration: 0.28, ease: "easeOut" },
+                  }}
+                  drag="x"
+                  dragDirectionLock
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.25}
+                  onDragStart={() => {
+                    isDraggingRef.current = true;
+                    setIsPaused(true);
+                  }}
+                  onDragEnd={handleDragEnd}
+                  onClickCapture={(e) => {
+                    if (isDraggingRef.current) {
+                      e.stopPropagation();
+                      e.preventDefault();
+                    }
+                  }}
+                  style={{ touchAction: "pan-y" }}
+                  className="touch-pan-y cursor-grab active:cursor-grabbing"
                 >
-                  <div className="max-w-[90vw] mx-auto">
+                  <div className="max-w-[90vw] mx-auto pointer-events-auto">
                     <CollectionCard
-                      item={withCover[safeIndex]}
+                      item={validCollections[safeIndex]}
                       onOpenStateChange={setIsModalOpen}
                     />
                   </div>
@@ -115,11 +190,16 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
 
             {/* Pagination dots */}
             <div className="mt-10 flex justify-center gap-2.5">
-              {withCover.map((_, i) => (
+              {validCollections.map((_, i) => (
                 <button
                   key={i}
-                  onClick={() => setIndex(i)}
-                  aria-label={`Collection ${i + 1}`}
+                  onClick={() => {
+                    if (i !== safeIndex) {
+                      setDirection(i > safeIndex ? 1 : -1);
+                      setIndex(i);
+                    }
+                  }}
+                  aria-label={`Colección ${i + 1} de ${total}`}
                   className={`h-1 transition-all duration-300 ${
                     safeIndex === i ? "w-8 bg-foreground" : "w-2 bg-foreground/20"
                   }`}
@@ -127,8 +207,7 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
               ))}
             </div>
           </div>
-          );
-        })()}
+        )}
 
         {/* Bottom CTA */}
         {!isEmpty && (
@@ -142,10 +221,16 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
             <Link
               id="gallery-explore-all"
               href="/gallery"
-              className="inline-flex items-center gap-3 px-8 py-4 border border-black/15 text-[10px] uppercase tracking-[0.35em] text-foreground hover:bg-foreground hover:text-background transition-all duration-400"
+              onClick={() => setIsNavigating(true)}
+              className={`inline-flex items-center gap-3 px-8 py-4 border border-black/15 text-[10px] uppercase tracking-[0.35em] text-foreground hover:bg-foreground hover:text-background transition-all duration-400 ${
+                isNavigating ? "opacity-75 pointer-events-none" : ""
+              }`}
             >
-              <span>Ver galería completa</span>
-              <span className="text-accent-gold">→</span>
+              {isNavigating && (
+                <LoadingSpinner size="xs" className="inline-flex mr-1" showBrandText={false} />
+              )}
+              <span>{isNavigating ? "Cargando galería..." : "Ver galería completa"}</span>
+              {!isNavigating && <span className="text-accent-gold">→</span>}
             </Link>
           </motion.div>
         )}

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, useMemo } from "react";
+import LoadingSpinner from "@/app/components/ui/LoadingSpinner";
 import type { FeedItem } from "@/app/types";
 
 interface MasonryCardProps {
@@ -12,6 +13,7 @@ interface MasonryCardProps {
 export default function MasonryCard({ item, onClick }: MasonryCardProps) {
   const [liked, setLiked] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
 
   // Deterministic initial like count to avoid SSR hydration mismatches
   const initialLikes = useMemo(() => {
@@ -57,15 +59,24 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
       className="break-inside-avoid mb-3 sm:mb-4 group relative bg-background border border-black/[0.06] overflow-hidden cursor-pointer transition-all duration-500 hover:border-black/20 hover:shadow-md"
     >
       {/* Photo — natural aspect ratio via next/image width+height=responsive */}
-      <div className="relative w-full overflow-hidden bg-black/5">
+      <div className="relative w-full min-h-48 overflow-hidden bg-black/5">
+        {!isImageLoaded && (
+          <div className="absolute inset-0 z-5 flex items-center justify-center bg-black/[0.03]">
+            <LoadingSpinner size="sm" />
+          </div>
+        )}
         <Image
           src={item.url}
           alt={item.title}
           width={800}
           height={1000}
-          className="w-full h-auto object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02]"
+          className={`w-full h-auto object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02] ${
+            isImageLoaded ? "opacity-100" : "opacity-0"
+          }`}
           sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           loading="lazy"
+          onLoad={() => setIsImageLoaded(true)}
+          onError={() => setIsImageLoaded(true)}
         />
 
         {/* Quick actions on hover */}
