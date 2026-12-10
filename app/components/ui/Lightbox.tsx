@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Image from "next/image";
+import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import LoadingSpinner from "./LoadingSpinner";
+import SanityImage from "./SanityImage";
+import type { SanityImageData } from "@/app/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -14,6 +15,7 @@ import LoadingSpinner from "./LoadingSpinner";
  */
 export interface LightboxPhoto {
   url: string;
+  image?: SanityImageData;
   title?: string;
   date?: string;
   tags?: string[];
@@ -40,21 +42,20 @@ export default function Lightbox({
 }: LightboxProps) {
   const [viewMode, setViewMode] = useState<"grid" | "photo">(defaultViewMode);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const [isImageLoading, setIsImageLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [errorUrl, setErrorUrl] = useState<string | null>(null);
   const [isZoomed, setIsZoomed] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
-  // Reset state whenever the lightbox opens or initial props change
-  useEffect(() => {
-    if (isOpen) {
-      setViewMode(defaultViewMode);
-      setCurrentIndex(initialIndex);
-      setIsZoomed(false);
-      setIsImageLoading(true);
-      setHasError(false);
-    }
-  }, [isOpen, initialIndex, defaultViewMode]);
+  const handleNext = useCallback(
+    () => setCurrentIndex((prev) => (prev + 1) % photos.length),
+    [photos.length]
+  );
+
+  const handlePrev = useCallback(
+    () => setCurrentIndex((prev) => (prev - 1 + photos.length) % photos.length),
+    [photos.length]
+  );
 
   // Lock body scroll while open
   useEffect(() => {
@@ -67,12 +68,6 @@ export default function Lightbox({
       document.body.style.overflow = "";
     };
   }, [isOpen]);
-
-  // Reset loading state on slide change
-  useEffect(() => {
-    setIsImageLoading(true);
-    setHasError(false);
-  }, [currentIndex]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -94,17 +89,15 @@ export default function Lightbox({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [isOpen, isZoomed, viewMode, currentIndex, photos.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, isZoomed, viewMode, photos.length, handleNext, handlePrev, onClose]);
 
   if (!isOpen || photos.length === 0) return null;
 
-  const currentPhoto = photos[currentIndex];
+  const safeIndex = Math.min(Math.max(0, currentIndex), photos.length - 1);
+  const currentPhoto = photos[safeIndex];
   const hasMultiple = photos.length > 1;
-
-  const handleNext = () =>
-    setCurrentIndex((prev) => (prev + 1) % photos.length);
-  const handlePrev = () =>
-    setCurrentIndex((prev) => (prev - 1 + photos.length) % photos.length);
+  const hasError = errorUrl === currentPhoto.url;
+  const isImageLoading = loadedUrl !== currentPhoto.url && !hasError;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isZoomed) return;
@@ -222,8 +215,8 @@ export default function Lightbox({
                     </p>
                     <button
                       onClick={() => {
-                        setHasError(false);
-                        setIsImageLoading(true);
+                        setErrorUrl(null);
+                        setLoadedUrl(null);
                       }}
                       className="text-[9px] uppercase tracking-[0.25em] text-accent-gold underline hover:text-foreground transition-colors"
                     >
@@ -254,18 +247,16 @@ export default function Lightbox({
                       }}
                       onMouseMove={handleMouseMove}
                     >
-                      <Image
-                        src={currentPhoto.url}
-                        alt={currentPhoto.title ?? collectionName ?? `Photo ${currentIndex + 1}`}
+                      <SanityImage
+                        image={currentPhoto.image ?? currentPhoto.url}
+                        alt={currentPhoto.title ?? collectionName ?? `Photo ${safeIndex + 1}`}
                         fill
                         className="object-contain saturate-[0.95]"
                         sizes="100vw"
+                        quality={90}
                         priority
-                        onLoad={() => setIsImageLoading(false)}
-                        onError={() => {
-                          setIsImageLoading(false);
-                          setHasError(true);
-                        }}
+                        onLoad={() => setLoadedUrl(currentPhoto.url)}
+                        onError={() => setErrorUrl(currentPhoto.url)}
                       />
                     </motion.div>
                   </AnimatePresence>
@@ -342,12 +333,13 @@ export default function Lightbox({
                         }`}
                         aria-label={`Ir a foto ${idx + 1}`}
                       >
-                        <Image
-                          src={p.url}
+                        <SanityImage
+                          image={p.image ?? p.url}
                           alt=""
                           fill
                           className="object-cover"
                           sizes="48px"
+                          quality={60}
                         />
                       </button>
                     ))}
@@ -390,10 +382,11 @@ function LightboxThumbnail({
           <LoadingSpinner size="sm" />
         </div>
       )}
-      <Image
-        src={photo.url}
+      <SanityImage
+        image={photo.image ?? photo.url}
         alt={photo.title ?? collectionName ?? `Foto ${idx + 1}`}
         fill
+        quality={75}
         sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
         className={`object-cover saturate-[0.95] group-hover:scale-105 group-hover:saturate-100 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           loaded ? "opacity-100" : "opacity-0"

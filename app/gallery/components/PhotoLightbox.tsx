@@ -1,9 +1,9 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
-import Image from "next/image";
+import { useCallback, useEffect, useState } from "react";
 import LoadingSpinner from "@/app/components/ui/LoadingSpinner";
+import SanityImage from "@/app/components/ui/SanityImage";
 import type { FeedItem } from "@/app/types";
 
 interface PhotoLightboxProps {
@@ -21,19 +21,21 @@ export default function PhotoLightbox({
   currentIndex,
   onNavigate,
 }: PhotoLightboxProps) {
-  const [isImageLoading, setIsImageLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [errorUrl, setErrorUrl] = useState<string | null>(null);
   const currentItem = items[currentIndex];
+  const hasError = !!currentItem && errorUrl === currentItem.url;
+  const isImageLoading = !!currentItem && loadedUrl !== currentItem.url && !hasError;
 
-  useEffect(() => {
-    setIsImageLoading(true);
-    setHasError(false);
-  }, [currentIndex]);
+  const handlePrev = useCallback(
+    () => onNavigate(currentIndex > 0 ? currentIndex - 1 : items.length - 1),
+    [currentIndex, items.length, onNavigate]
+  );
 
-  const handlePrev = () =>
-    onNavigate(currentIndex > 0 ? currentIndex - 1 : items.length - 1);
-  const handleNext = () =>
-    onNavigate(currentIndex < items.length - 1 ? currentIndex + 1 : 0);
+  const handleNext = useCallback(
+    () => onNavigate(currentIndex < items.length - 1 ? currentIndex + 1 : 0),
+    [currentIndex, items.length, onNavigate]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -44,7 +46,7 @@ export default function PhotoLightbox({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, currentIndex, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, onClose, handlePrev, handleNext]);
 
   if (!isOpen || !currentItem) return null;
 
@@ -110,8 +112,8 @@ export default function PhotoLightbox({
                 </p>
                 <button
                   onClick={() => {
-                    setHasError(false);
-                    setIsImageLoading(true);
+                    setErrorUrl(null);
+                    setLoadedUrl(null);
                   }}
                   className="text-[9px] uppercase tracking-[0.25em] text-accent-gold underline hover:text-white transition-colors"
                 >
@@ -128,18 +130,17 @@ export default function PhotoLightbox({
                 transition={{ duration: 0.35, ease: "easeOut" }}
                 className="w-full h-full flex items-center justify-center"
               >
-                <Image
-                  src={currentItem.url}
+                <SanityImage
+                  image={currentItem.image ?? currentItem.url}
                   alt={currentItem.title}
-                  width={1200}
-                  height={900}
+                  width={currentItem.image?.width ?? 1200}
+                  height={currentItem.image?.height ?? 900}
+                  sizes="(max-width: 1024px) 100vw, 1024px"
+                  quality={90}
                   className="max-h-[75vh] max-w-full w-auto h-auto object-contain rounded-sm shadow-2xl"
                   priority
-                  onLoad={() => setIsImageLoading(false)}
-                  onError={() => {
-                    setIsImageLoading(false);
-                    setHasError(true);
-                  }}
+                  onLoad={() => setLoadedUrl(currentItem.url)}
+                  onError={() => setErrorUrl(currentItem.url)}
                 />
               </motion.div>
             )}

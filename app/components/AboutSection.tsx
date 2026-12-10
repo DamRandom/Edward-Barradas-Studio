@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { useRef, useState } from "react";
 import { useIsMobile } from "@/app/hooks/useMediaQuery";
 import LoadingSpinner from "./ui/LoadingSpinner";
+import SanityImage from "./ui/SanityImage";
 import type { SanitySiteSettings } from "@/app/types";
 
 interface AboutSectionProps {
@@ -38,10 +38,12 @@ export default function AboutSection({ siteSettings }: AboutSectionProps) {
         style={{ y: bgY }}
         className="absolute inset-0 -z-10"
       >
-        <Image
-          src={siteSettings?.aboutBackground ?? FALLBACK_BG}
+        <SanityImage
+          image={siteSettings?.aboutBackground}
+          fallbackSrc={FALLBACK_BG}
           alt=""
           fill
+          quality={75}
           sizes="100vw"
           className="object-cover saturate-[0.15] sepia-[0.3] contrast-[0.88] brightness-[0.85]"
         />
@@ -68,10 +70,12 @@ export default function AboutSection({ siteSettings }: AboutSectionProps) {
                   <LoadingSpinner size="sm" />
                 </div>
               )}
-              <Image
-                src={siteSettings?.aboutPortrait ?? FALLBACK_PORTRAIT}
+              <SanityImage
+                image={siteSettings?.aboutPortrait}
+                fallbackSrc={FALLBACK_PORTRAIT}
                 alt="Edward Barradas portrait"
                 fill
+                quality={85}
                 sizes="(min-width: 1024px) 50vw, 100vw"
                 className={`object-cover saturate-[0.85] sepia-[0.1] transition-all duration-700 ${
                   portraitLoaded ? "opacity-100" : "opacity-0"

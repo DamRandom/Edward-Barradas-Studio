@@ -30,28 +30,30 @@ interface HomeData {
  * as the 3rd slot. If "My Choice" does not exist yet, fall back to top-3
  * most-recent collections.
  */
+const DEFAULT_REVALIDATE_SECONDS = 3600; // 1-hour fallback; webhooks revalidate immediately
+
 export async function fetchHomeData(): Promise<HomeData> {
   const [twoRecent, myChoiceCollection, rawSettings, instagramPosts] = await Promise.all([
     client.fetch<SanityCollection[]>(
       recentTwoCollectionsQuery,
       {},
-      { next: { tags: ["collection"] } }
+      { next: { tags: ["collection"], revalidate: DEFAULT_REVALIDATE_SECONDS } }
     ),
     client.fetch<SanityCollection | null>(
       myChoiceQuery,
       {},
-      { next: { tags: ["collection"] } }
+      { next: { tags: ["collection"], revalidate: DEFAULT_REVALIDATE_SECONDS } }
     ),
     client.fetch<SanitySiteSettings | null>(
       siteSettingsQuery,
       {},
-      { next: { tags: ["siteSettings"] } }
+      { next: { tags: ["siteSettings"], revalidate: DEFAULT_REVALIDATE_SECONDS } }
     ),
     client.fetch<InstagramPost[]>(
-  instagramPostsQuery,
-  {},
-  { cache: "no-store" }
-),
+      instagramPostsQuery,
+      {},
+      { next: { tags: ["instagramPost"], revalidate: DEFAULT_REVALIDATE_SECONDS } }
+    ),
   ]);
 
   const siteSettings: SanitySiteSettings = rawSettings ?? {};
@@ -65,7 +67,7 @@ export async function fetchHomeData(): Promise<HomeData> {
     const fallback = await client.fetch<SanityCollection[]>(
       recentCollectionsQuery,
       {},
-      { next: { tags: ["collection"] } }
+      { next: { tags: ["collection"], revalidate: DEFAULT_REVALIDATE_SECONDS } }
     );
     collections = fallback ?? [];
   }
@@ -82,7 +84,7 @@ export async function fetchGalleryData(): Promise<SanityCollection[]> {
   const collections = await client.fetch<SanityCollection[]>(
     allCollectionsQuery,
     {},
-    { next: { tags: ["collection"] } }
+    { next: { tags: ["collection"], revalidate: DEFAULT_REVALIDATE_SECONDS } }
   );
   return collections ?? [];
 }

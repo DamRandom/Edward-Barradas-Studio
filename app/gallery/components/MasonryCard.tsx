@@ -1,8 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { useState, useMemo } from "react";
 import LoadingSpinner from "@/app/components/ui/LoadingSpinner";
+import SanityImage from "@/app/components/ui/SanityImage";
+import { getSanityImageDimensions } from "@/sanity/lib/image";
 import type { FeedItem } from "@/app/types";
 
 interface MasonryCardProps {
@@ -41,37 +42,48 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
     try {
       if (navigator.share) {
         await navigator.share({ title: item.title, url: item.url });
-      } else {
+      } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(item.url);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }
-    } catch {
-      await navigator.clipboard.writeText(item.url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(item.url).catch(() => {});
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
     }
   };
+
+  const { width: imgWidth, height: imgHeight } = getSanityImageDimensions(item.image);
 
   return (
     <article
       onClick={onClick}
       className="break-inside-avoid mb-3 sm:mb-4 group relative bg-background border border-black/[0.06] overflow-hidden cursor-pointer transition-all duration-500 hover:border-black/20 hover:shadow-md"
     >
-      {/* Photo — natural aspect ratio via next/image width+height=responsive */}
-      <div className="relative w-full min-h-48 overflow-hidden bg-black/5">
-        {!isImageLoaded && (
+      {/* Photo — intrinsic aspect ratio from Sanity metadata prevents layout shift */}
+      <div
+        className="relative w-full overflow-hidden bg-black/5"
+        style={{ aspectRatio: `${imgWidth} / ${imgHeight}` }}
+      >
+        {!isImageLoaded && !item.image?.lqip && (
           <div className="absolute inset-0 z-5 flex items-center justify-center bg-black/[0.03]">
             <LoadingSpinner size="sm" />
           </div>
         )}
-        <Image
-          src={item.url}
+        <SanityImage
+          image={item.image ?? item.url}
           alt={item.title}
-          width={800}
-          height={1000}
-          className={`w-full h-auto object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02] ${
-            isImageLoaded ? "opacity-100" : "opacity-0"
+          width={imgWidth}
+          height={imgHeight}
+          quality={80}
+          className={`w-full h-full object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02] ${
+            isImageLoaded || item.image?.lqip ? "opacity-100" : "opacity-0"
           }`}
           sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           loading="lazy"

@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import Lightbox from "./Lightbox";
 import LoadingSpinner from "./LoadingSpinner";
+import SanityImage from "./SanityImage";
 import type { SanityCollection } from "@/app/types";
 
 interface CollectionCardProps {
@@ -41,6 +41,7 @@ export default function CollectionCard({
   const lightboxPhotos =
     item.photos?.map((p) => ({
       url: p.url,
+      image: p.image,
       title: item.name,
       date: p.date,
       tags: p.tags,
@@ -62,10 +63,11 @@ export default function CollectionCard({
               <LoadingSpinner size="sm" />
             </div>
           )}
-          <Image
-            src={item.src}
+          <SanityImage
+            image={item.coverImage ?? item.src}
             alt={item.name}
             fill
+            quality={80}
             sizes="(min-width:1024px) 33vw, 85vw"
             className={`object-cover transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] saturate-[0.9] group-hover:scale-[1.06] group-hover:saturate-110 ${
               isImageLoaded ? "opacity-100" : "opacity-0"

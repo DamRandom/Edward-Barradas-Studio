@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import LoadingSpinner from "./ui/LoadingSpinner";
+import SanityImage from "./ui/SanityImage";
 import type { InstagramPost } from "@/app/types";
 
 interface InstagramSectionProps {
@@ -74,10 +74,11 @@ function InstagramCard({ post, index }: { post: InstagramPost; index: number }) 
             <LoadingSpinner size="sm" />
           </div>
         )}
-        <Image
-          src={post.image}
+        <SanityImage
+          image={post.image}
           alt="Instagram post"
           fill
+          quality={80}
           sizes="(min-width: 768px) 25vw, 50vw"
           className={`object-cover transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02] ${
             loaded ? "opacity-100" : "opacity-0"

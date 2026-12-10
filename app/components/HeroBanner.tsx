@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { motion } from "framer-motion";
 import type { SanitySiteSettings } from "@/app/types";
 import { SOCIAL_LINKS } from "@/app/constants/site";
 import { SocialIcon } from "./ui/SocialIcon";
+import SanityImage from "./ui/SanityImage";
 
 interface HeroBannerProps {
   siteSettings?: SanitySiteSettings;
@@ -21,8 +21,6 @@ const CHILD_VARIANTS = {
 };
 
 export default function HeroBanner({ siteSettings }: HeroBannerProps) {
-  const heroSrc = siteSettings?.heroImage ?? FALLBACK_IMAGE;
-
   return (
     <section
       id="home"
@@ -35,11 +33,13 @@ export default function HeroBanner({ siteSettings }: HeroBannerProps) {
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 1.8, ease: "easeOut" }}
       >
-        <Image
-          src={heroSrc}
+        <SanityImage
+          image={siteSettings?.heroImage}
+          fallbackSrc={FALLBACK_IMAGE}
           alt="Edward Barradas Photography"
           fill
           priority
+          quality={85}
           sizes="100vw"
           className={IMAGE_CLASSES}
         />

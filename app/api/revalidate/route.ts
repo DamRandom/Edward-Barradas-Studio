@@ -34,9 +34,13 @@ export async function POST(req: NextRequest) {
     } else if (type === 'siteSettings') {
       revalidateTag('siteSettings', 'default')
       revalidatePath('/', 'page')
+    } else if (type === 'instagramPost') {
+      revalidateTag('instagramPost', 'default')
+      revalidatePath('/', 'page')
     } else {
       revalidateTag('collection', 'default')
       revalidateTag('siteSettings', 'default')
+      revalidateTag('instagramPost', 'default')
       revalidatePath('/', 'page')
       revalidatePath('/gallery', 'page')
     }

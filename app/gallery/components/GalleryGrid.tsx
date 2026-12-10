@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useTransition, useEffect } from "react";
+import { useState, useMemo, useTransition } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import GallerySidebar from "./GallerySidebar";
 import MasonryCard from "./MasonryCard";
@@ -30,23 +30,17 @@ interface GalleryGridProps {
 export default function GalleryGrid({ collections }: GalleryGridProps) {
   const [viewMode, setViewMode] = useState<"collections" | "feed">("feed");
   const [targetMode, setTargetMode] = useState<"collections" | "feed">("feed");
-  const [isSwitching, setIsSwitching] = useState(false);
-  const [, startTransition] = useTransition();
+  const [isPending, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState("");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const handleViewModeChange = (mode: "collections" | "feed") => {
-    if (mode === viewMode || isSwitching) return;
+    if (mode === viewMode || isPending) return;
     setTargetMode(mode);
-    setIsSwitching(true);
     startTransition(() => {
       setViewMode(mode);
     });
   };
-
-  useEffect(() => {
-    setIsSwitching(false);
-  }, [viewMode]);
 
   // ── Flat feed: cover image + individual photos per collection ──────────────
   const allFeedItems = useMemo<FeedItem[]>(() => {
@@ -57,6 +51,7 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
         items.push({
           id: `${col._id ?? colIdx}-cover`,
           url: col.src,
+          image: col.coverImage,
           title: col.name,
           date: col.publishedAt?.substring(0, 10),
           tags: col.photos?.flatMap((p) => p.tags ?? []).slice(0, 3) ?? [],
@@ -66,8 +61,9 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
       col.photos?.forEach((photo, pIdx) => {
         if (photo.url && photo.url !== col.src) {
           items.push({
-            id: `${col._id ?? colIdx}-photo-${pIdx}`,
+            id: `${col._id ?? colIdx}-photo-${photo._key ?? pIdx}`,
             url: photo.url,
+            image: photo.image,
             title: col.name,
             date: photo.date,
             tags: photo.tags ?? [],
@@ -128,7 +124,7 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
           <GallerySidebar
             viewMode={viewMode}
             onViewModeChange={handleViewModeChange}
-            isTransitioning={isSwitching}
+            isTransitioning={isPending}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             resultCount={resultCount}
@@ -151,7 +147,7 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
 
             {!isEmpty && (
               <AnimatePresence mode="wait">
-                {isSwitching ? (
+                {isPending ? (
                   <motion.div
                     key="switching-loader"
                     initial={{ opacity: 0 }}
