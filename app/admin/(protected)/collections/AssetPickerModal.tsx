@@ -28,6 +28,15 @@ export default function AssetPickerModal({
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (!isOpen || activeTab !== "library") return;
     let cancelled = false;
 
@@ -132,6 +141,7 @@ export default function AssetPickerModal({
             <div className="px-6 py-3 border-b border-black/10 bg-background">
               <input
                 type="text"
+                aria-label="Buscar imagen por nombre de archivo o ID de asset"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar por nombre de archivo o ID de asset..."

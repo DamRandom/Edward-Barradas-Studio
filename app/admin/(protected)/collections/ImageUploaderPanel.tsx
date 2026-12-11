@@ -35,6 +35,7 @@ interface UploadItem {
   asset?: ExistingSanityAsset;
   error?: string;
   cleanupWarning?: string;
+  attachWarning?: string;
 }
 
 interface ImageUploaderPanelProps {
@@ -64,6 +65,7 @@ export default function ImageUploaderPanel({
   const controllersRef = useRef<Map<string, AbortController>>(new Map());
   const activeCountRef = useRef(0);
   const itemsRef = useRef<UploadItem[]>([]);
+  const nextIdRef = useRef(0);
 
   const updateItems = useCallback(
     (updater: (prev: UploadItem[]) => UploadItem[]) => {
@@ -87,10 +89,9 @@ export default function ImageUploaderPanel({
     [updateItems]
   );
 
-  const processItem = useCallback(
-    async (localId: string) => {
-      const current = itemsRef.current.find((i) => i.localId === localId);
-      if (!current || current.stage !== "queued") return;
+  async function processItem(localId: string) {
+    const current = itemsRef.current.find((i) => i.localId === localId);
+    if (!current || current.stage !== "queued") return;
 
       activeCountRef.current += 1;
       const controller = new AbortController();
@@ -180,6 +181,16 @@ export default function ImageUploaderPanel({
         } = await commitRes.json().catch(() => ({}));
 
         if (!commitRes.ok || !commitData.asset) {
+          // If the signed ticket expired (403) or the temporary Blob was already
+          // swept/missing (404), clear blobUploaded so a retry cleanly re-stages.
+          if (commitRes.status === 403 || commitRes.status === 404) {
+            blobUploaded = false;
+            uploadTicket = undefined;
+            updateItem(localId, {
+              blobUploaded: false,
+              uploadTicket: undefined,
+            });
+          }
           throw new Error(
             commitData.error ?? "No fue posible transferir la imagen a Sanity."
           );
@@ -194,10 +205,20 @@ export default function ImageUploaderPanel({
           stage: "done",
           asset: commitData.asset,
           cleanupWarning,
+          attachWarning: undefined,
         });
 
         if (onAssetReady) {
-          await onAssetReady(commitData.asset);
+          try {
+            await onAssetReady(commitData.asset);
+          } catch (attachErr) {
+            updateItem(localId, {
+              attachWarning:
+                attachErr instanceof Error
+                  ? attachErr.message
+                  : "Imagen guardada en Sanity, pero no fue posible asociarla automáticamente.",
+            });
+          }
         }
       } catch (err) {
         const isAbort =
@@ -237,17 +258,15 @@ export default function ImageUploaderPanel({
           void processItem(nextQueued.localId);
         }
       }
-    },
-    [onAssetReady, updateItem]
-  );
+  }
 
-  const pumpQueue = useCallback(() => {
+  function pumpQueue() {
     while (activeCountRef.current < MAX_CONCURRENT_UPLOADS) {
       const nextQueued = itemsRef.current.find((i) => i.stage === "queued");
       if (!nextQueued) break;
       void processItem(nextQueued.localId);
     }
-  }, [processItem]);
+  }
 
   function enqueueFiles(fileList: FileList | File[]) {
     if (disabled) return;
@@ -274,7 +293,8 @@ export default function ImageUploaderPanel({
       }
       existingFingerprints.add(fingerprint);
 
-      const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      nextIdRef.current += 1;
+      const localId = `upload-${nextIdRef.current}`;
 
       if (!ALLOWED_MIME_SET.has(file.type)) {
         created.push({
@@ -392,6 +412,14 @@ export default function ImageUploaderPanel({
     <div className="space-y-5">
       {/* Dropzone */}
       <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled}
+        aria-label={
+          multiple
+            ? "Seleccionar o arrastrar fotografías para subir"
+            : "Seleccionar o arrastrar una fotografía para subir"
+        }
         onDragOver={(e) => {
           e.preventDefault();
           if (!disabled) setIsDragging(true);
@@ -405,7 +433,13 @@ export default function ImageUploaderPanel({
           }
         }}
         onClick={() => !disabled && fileInputRef.current?.click()}
-        className={`border border-dashed p-8 text-center transition-colors cursor-pointer ${
+        onKeyDown={(e) => {
+          if (!disabled && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+        className={`border border-dashed p-8 text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold ${
           isDragging
             ? "border-accent-gold bg-accent-gold/10"
             : "border-black/25 bg-background hover:border-accent-gold"
@@ -546,6 +580,11 @@ export default function ImageUploaderPanel({
                     {item.cleanupWarning && (
                       <p className="text-[10px] text-amber-800">
                         {item.cleanupWarning}
+                      </p>
+                    )}
+                    {item.attachWarning && (
+                      <p className="text-[10px] text-accent-wine">
+                        {item.attachWarning}
                       </p>
                     )}
                   </div>

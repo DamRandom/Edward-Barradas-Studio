@@ -7,12 +7,18 @@ import LoginForm from "./LoginForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminLoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<{ passwordChanged?: string }>;
+}
+
+export default async function AdminLoginPage({ searchParams }: LoginPageProps) {
   const session = await getCurrentAdminSession();
   if (session) {
     redirect("/admin");
   }
 
+  const params = await searchParams;
+  const passwordChanged = params.passwordChanged === "1";
   const authReady = isAdminAuthConfigured();
 
   return (
@@ -27,6 +33,16 @@ export default async function AdminLoginPage() {
           </h1>
           <div className="mt-4 w-10 h-px bg-accent-gold" />
         </div>
+
+        {passwordChanged && (
+          <div
+            role="status"
+            className="mb-6 border border-accent-olive/35 bg-accent-olive/10 px-4 py-3 text-xs text-accent-olive"
+          >
+            Contraseña actualizada correctamente. Inicia sesión con tu nueva
+            contraseña.
+          </div>
+        )}
 
         {!authReady && (
           <div className="mb-6 border border-accent-gold/50 bg-accent-gold/10 px-4 py-3 text-xs text-foreground/80">

@@ -57,31 +57,39 @@ export async function POST(request: Request) {
     );
   }
 
-  const { username, password } = parsed.data;
-  const result = verifyAdminCredentials(username, password);
+  try {
+    const { username, password } = parsed.data;
+    const result = await verifyAdminCredentials(username, password);
 
-  if (!result.valid) {
-    recordFailedLogin(request);
+    if (!result.valid || !result.credentials) {
+      recordFailedLogin(request);
+      return NextResponse.json(
+        { error: "Credenciales inválidas." },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    clearLoginRateLimit(request);
+
+    // Mint a brand-new signed token bound to the active persisted sessionVersion & fresh jti
+    const { token, session } = createSignedSessionToken(result.credentials);
+
+    const response = NextResponse.json(
+      {
+        ok: true,
+        username: session.username,
+        expiresAt: session.expiresAt,
+      },
+      { status: 200, headers: NO_STORE_HEADERS }
+    );
+
+    setSessionCookie(response, token);
+    return response;
+  } catch (err) {
+    console.error("Admin login error:", err instanceof Error ? err.message : "Unknown error");
     return NextResponse.json(
-      { error: "Credenciales inválidas." },
-      { status: 401, headers: NO_STORE_HEADERS }
+      { error: "No fue posible verificar las credenciales en este momento." },
+      { status: 503, headers: NO_STORE_HEADERS }
     );
   }
-
-  clearLoginRateLimit(request);
-
-  // Mint a brand-new signed token with fresh jti (prevents session fixation)
-  const { token, session } = createSignedSessionToken();
-
-  const response = NextResponse.json(
-    {
-      ok: true,
-      username: session.username,
-      expiresAt: session.expiresAt,
-    },
-    { status: 200, headers: NO_STORE_HEADERS }
-  );
-
-  setSessionCookie(response, token);
-  return response;
 }
