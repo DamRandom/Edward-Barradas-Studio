@@ -76,7 +76,7 @@ function InstagramCard({ post, index }: { post: InstagramPost; index: number }) 
         )}
         <SanityImage
           image={post.image}
-          alt="Instagram post"
+          alt="Publicación de Instagram de Edward Barradas"
           fill
           quality={80}
           sizes="(min-width: 768px) 25vw, 50vw"

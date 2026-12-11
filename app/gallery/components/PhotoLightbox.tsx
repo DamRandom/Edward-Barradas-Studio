@@ -53,6 +53,9 @@ export default function PhotoLightbox({
   return (
     <AnimatePresence>
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Visor de fotografía: ${currentItem.title}`}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 backdrop-blur-md p-4 sm:p-8"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -62,11 +65,12 @@ export default function PhotoLightbox({
       >
         {/* Close */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-6 right-6 z-50 text-white/70 hover:text-white text-xs uppercase tracking-[0.3em] flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full backdrop-blur-sm transition-all hover:bg-white/20"
-          aria-label="Close lightbox"
+          className="absolute top-6 right-6 z-50 text-white/80 hover:text-white text-xs uppercase tracking-[0.3em] flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full backdrop-blur-sm transition-all hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
+          aria-label="Cerrar visor"
         >
-          <span>Close</span>
+          <span>Cerrar</span>
           <span className="text-sm">✕</span>
         </button>
 
@@ -74,16 +78,18 @@ export default function PhotoLightbox({
         {items.length > 1 && (
           <>
             <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); handlePrev(); }}
-              className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-50 text-white/70 hover:text-white text-2xl p-3 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-sm transition-all"
-              aria-label="Previous photo"
+              className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-50 text-white/80 hover:text-white text-2xl p-3 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
+              aria-label="Foto anterior"
             >
               ‹
             </button>
             <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); handleNext(); }}
-              className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-50 text-white/70 hover:text-white text-2xl p-3 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-sm transition-all"
-              aria-label="Next photo"
+              className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-50 text-white/80 hover:text-white text-2xl p-3 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
+              aria-label="Siguiente foto"
             >
               ›
             </button>
@@ -150,7 +156,7 @@ export default function PhotoLightbox({
           <div className="mt-5 w-full flex flex-col sm:flex-row items-center justify-between gap-4 text-white/90 px-2">
             <div>
               <span className="text-[9px] uppercase tracking-[0.35em] text-white/50 block">
-                {currentItem.date ?? "Editorial Archive"}
+                {currentItem.date ?? "Archivo Editorial"}
               </span>
               <h3 className="font-serif text-lg font-light tracking-wide text-white">
                 {currentItem.title}

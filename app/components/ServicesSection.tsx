@@ -116,16 +116,22 @@ export default function ServicesSection() {
             </div>
 
             {/* Pagination */}
-            <div className="mt-8 flex justify-center gap-2.5">
+            <div className="mt-6 flex justify-center gap-1">
               {SERVICES.map((s, i) => (
                 <button
                   key={s.number}
+                  type="button"
                   onClick={() => setIndex(i)}
-                  aria-label={`Service ${i + 1}`}
-                  className={`h-1 transition-all duration-300 ${
-                    i === index ? "w-8 bg-accent-gold" : "w-2 bg-background/20"
-                  }`}
-                />
+                  aria-label={`Servicio ${i + 1} de ${SERVICES.length}`}
+                  aria-current={i === index ? "true" : undefined}
+                  className="py-3 px-1.5 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
+                >
+                  <span
+                    className={`block h-1 transition-all duration-300 ${
+                      i === index ? "w-8 bg-accent-gold" : "w-2 bg-background/20"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           </>

@@ -189,10 +189,11 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
             </div>
 
             {/* Pagination dots */}
-            <div className="mt-10 flex justify-center gap-2.5">
+            <div className="mt-8 flex justify-center gap-1">
               {validCollections.map((_, i) => (
                 <button
                   key={i}
+                  type="button"
                   onClick={() => {
                     if (i !== safeIndex) {
                       setDirection(i > safeIndex ? 1 : -1);
@@ -200,10 +201,15 @@ export default function GalleryPreview({ collections }: GalleryPreviewProps) {
                     }
                   }}
                   aria-label={`Colección ${i + 1} de ${total}`}
-                  className={`h-1 transition-all duration-300 ${
-                    safeIndex === i ? "w-8 bg-foreground" : "w-2 bg-foreground/20"
-                  }`}
-                />
+                  aria-current={safeIndex === i ? "true" : undefined}
+                  className="py-3 px-1.5 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
+                >
+                  <span
+                    className={`block h-1 transition-all duration-300 ${
+                      safeIndex === i ? "w-8 bg-foreground" : "w-2 bg-foreground/20"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           </div>

@@ -21,6 +21,15 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+
   return (
     <header
       className={`w-full transition-all duration-500 ${
@@ -80,6 +89,9 @@ export default function Navbar() {
         <AnimatePresence>
           {open && (
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menú de navegación"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

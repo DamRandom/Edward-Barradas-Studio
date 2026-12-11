@@ -73,7 +73,7 @@ export default function AboutSection({ siteSettings }: AboutSectionProps) {
               <SanityImage
                 image={siteSettings?.aboutPortrait}
                 fallbackSrc={FALLBACK_PORTRAIT}
-                alt="Edward Barradas portrait"
+                alt="Retrato de Edward Barradas"
                 fill
                 quality={85}
                 sizes="(min-width: 1024px) 50vw, 100vw"

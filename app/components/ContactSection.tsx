@@ -41,7 +41,7 @@ export default function ContactSection() {
             <div className="mt-10 flex flex-wrap items-center gap-8 text-[10px] uppercase tracking-[0.3em] text-foreground/50">
               <span className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600/80" />
-                Disponible para Proyectos Q3/Q4
+                Disponible para Nuevos Proyectos
               </span>
               <span>·</span>
               <span>{CONTACT_INFO.location}</span>

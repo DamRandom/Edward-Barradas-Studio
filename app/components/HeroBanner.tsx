@@ -36,7 +36,7 @@ export default function HeroBanner({ siteSettings }: HeroBannerProps) {
         <SanityImage
           image={siteSettings?.heroImage}
           fallbackSrc={FALLBACK_IMAGE}
-          alt="Edward Barradas Photography"
+          alt="Fotografía editorial de Edward Barradas"
           fill
           priority
           quality={85}

@@ -140,7 +140,7 @@ export default function GalleryGrid({ collections }: GalleryGridProps) {
                   El archivo está vacío
                 </p>
                 <p className="mt-3 text-[9px] uppercase tracking-[0.25em] text-foreground/25">
-                  Aún no hay colecciones publicadas en Sanity
+                  Aún no hay colecciones publicadas
                 </p>
               </div>
             )}

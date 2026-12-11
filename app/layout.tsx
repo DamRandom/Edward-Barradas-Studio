@@ -12,9 +12,45 @@ const playfair = Playfair_Display({
   subsets: ["latin"],
 });
 
+function getMetadataBase(): URL {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured) return new URL(configured);
+
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) return new URL(`https://${vercelProd}`);
+
+  return new URL("http://localhost:3000");
+}
+
 export const metadata: Metadata = {
+  metadataBase: getMetadataBase(),
   title: "Edward Barradas Studio | Fotografía & Arte",
   description: "Fotografía, Arte Visual y Estética Editorial por Edward Barradas.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_PE",
+    siteName: "Edward Barradas Studio",
+    title: "Edward Barradas Studio | Fotografía & Arte",
+    description:
+      "Fotografía, Arte Visual y Estética Editorial por Edward Barradas.",
+    url: "/",
+    images: [
+      {
+        url: "/images/gallery1.jpg",
+        alt: "Edward Barradas Studio — Fotografía y Arte Visual",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Edward Barradas Studio | Fotografía & Arte",
+    description:
+      "Fotografía, Arte Visual y Estética Editorial por Edward Barradas.",
+    images: ["/images/gallery1.jpg"],
+  },
 };
 
 export default function RootLayout({

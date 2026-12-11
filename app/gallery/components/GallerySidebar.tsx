@@ -85,6 +85,7 @@ export default function GallerySidebar({
           <input
             id="gallery-masonry-search"
             type="text"
+            aria-label="Buscar en el archivo o por etiquetas"
             placeholder="Buscar en el archivo o #etiquetas..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}

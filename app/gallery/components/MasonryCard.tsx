@@ -63,8 +63,17 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
 
   return (
     <article
+      role="button"
+      tabIndex={0}
+      aria-label={`Abrir fotografía de ${item.title}`}
       onClick={onClick}
-      className="break-inside-avoid mb-3 sm:mb-4 group relative bg-background border border-black/[0.06] overflow-hidden cursor-pointer transition-all duration-500 hover:border-black/20 hover:shadow-md"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className="break-inside-avoid mb-3 sm:mb-4 group relative bg-background border border-black/[0.06] overflow-hidden cursor-pointer transition-all duration-500 hover:border-black/20 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
     >
       {/* Photo — intrinsic aspect ratio from Sanity metadata prevents layout shift */}
       <div
@@ -92,12 +101,13 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
         />
 
         {/* Quick actions on hover */}
-        <div className="absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-400 flex items-center gap-2">
+        <div className="absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-400 flex items-center gap-2">
           <button
+            type="button"
             onClick={handleShare}
-            className="p-2 bg-background/90 text-foreground text-xs rounded-full shadow-md hover:bg-foreground hover:text-background transition-all"
-            title={copied ? "Copied!" : "Share photo"}
-            aria-label="Share"
+            className="p-2 bg-background/90 text-foreground text-xs rounded-full shadow-md hover:bg-foreground hover:text-background transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
+            title={copied ? "¡Copiado!" : "Compartir fotografía"}
+            aria-label={copied ? "Enlace copiado" : "Compartir fotografía"}
           >
             {copied ? "✓" : "↗"}
           </button>
@@ -111,11 +121,13 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
             {item.title}
           </h3>
           <button
+            type="button"
             onClick={toggleLike}
             className={`flex items-center gap-1 text-[10px] tracking-wider transition-colors duration-300 ${
               liked ? "text-red-500 font-medium" : "text-foreground/40 hover:text-foreground"
             }`}
-            aria-label="Like"
+            aria-label={liked ? "Quitar me gusta" : "Me gusta"}
+            aria-pressed={liked}
           >
             <span>{liked ? "♥" : "♡"}</span>
             <span>{likeCount}</span>
@@ -123,7 +135,7 @@ export default function MasonryCard({ item, onClick }: MasonryCardProps) {
         </div>
 
         <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-foreground/40">
-          <span>{item.date ?? "Monograph"}</span>
+          <span>{item.date ?? "Monografía"}</span>
           {item.tags && item.tags.length > 0 && (
             <div className="flex items-center gap-1 overflow-hidden">
               {item.tags.slice(0, 2).map((tag) => (

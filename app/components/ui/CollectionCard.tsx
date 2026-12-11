@@ -50,12 +50,21 @@ export default function CollectionCard({
   return (
     <>
       <motion.article
-        className={`group relative cursor-pointer break-inside-avoid mb-5 sm:mb-6 ${className}`}
+        role="button"
+        tabIndex={0}
+        aria-label={`Abrir colección ${item.name} (${photoCount} ${photoCount === 1 ? "foto" : "fotos"})`}
+        className={`group relative cursor-pointer break-inside-avoid mb-5 sm:mb-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold ${className}`}
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.9, ease: "easeOut" }}
         onClick={handleOpen}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleOpen();
+          }
+        }}
       >
         <div className={`relative ${aspectRatio} overflow-hidden border border-black/[0.06] bg-black/5`}>
           {!isImageLoaded && (

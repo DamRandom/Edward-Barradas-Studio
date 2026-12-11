@@ -109,10 +109,15 @@ export default function Lightbox({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={collectionName ? `Galería: ${collectionName}` : "Visor de fotografías"}
+    >
       {/* Backdrop */}
       <motion.div
-        className="absolute inset-0 bg-[#f5f1ea]/97 backdrop-blur-md dark:bg-[#0d0d0d]/97"
+        className="absolute inset-0 bg-[#f5f1ea]/97 backdrop-blur-md"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -128,12 +133,13 @@ export default function Lightbox({
         transition={{ duration: 0.4, ease: "easeOut" }}
       >
         {/* Header Bar */}
-        <div className="relative z-30 flex items-center justify-between px-6 py-4 md:px-10 md:py-5 border-b border-black/10 dark:border-white/10 bg-[#f5f1ea]/90 dark:bg-[#0d0d0d]/90 backdrop-blur-sm shrink-0">
+        <div className="relative z-30 flex items-center justify-between px-6 py-4 md:px-10 md:py-5 border-b border-black/10 bg-[#f5f1ea]/90 backdrop-blur-sm shrink-0">
           <div className="flex items-center gap-3 md:gap-4">
             {viewMode === "photo" && hasMultiple && (
               <button
+                type="button"
                 onClick={() => setViewMode("grid")}
-                className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-foreground/70 hover:text-accent-gold transition-colors py-1 px-3 border border-black/15 dark:border-white/15 rounded-full hover:border-accent-gold"
+                className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-foreground/70 hover:text-accent-gold transition-colors py-1.5 px-3 border border-black/15 rounded-full hover:border-accent-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
                 aria-label="Volver a la cuadrícula"
               >
                 <span>←</span>
@@ -146,7 +152,7 @@ export default function Lightbox({
                 <h2 className="font-serif font-light text-foreground text-lg md:text-2xl tracking-wide">
                   {collectionName}
                 </h2>
-                <span className="text-[9px] uppercase tracking-[0.25em] text-foreground/40 font-sans border-l border-black/15 dark:border-white/15 pl-3 hidden sm:inline">
+                <span className="text-[9px] uppercase tracking-[0.25em] text-foreground/55 font-sans border-l border-black/15 pl-3 hidden sm:inline">
                   {photos.length} {photos.length === 1 ? "foto" : "fotos"}
                 </span>
               </div>
@@ -155,8 +161,9 @@ export default function Lightbox({
 
           <button
             id="lightbox-close"
+            type="button"
             onClick={onClose}
-            className="flex items-center gap-2 text-[9px] uppercase tracking-[0.35em] text-gray-warm hover:text-foreground transition-colors duration-300 px-3 py-1.5 border border-black/10 dark:border-white/10 hover:border-black/30 dark:hover:border-white/30 rounded-full"
+            className="flex items-center gap-2 text-[9px] uppercase tracking-[0.35em] text-gray-warm hover:text-foreground transition-colors duration-300 px-3 py-1.5 border border-black/15 hover:border-black/35 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold"
             aria-label="Cerrar ventana"
           >
             <span>Cerrar</span>
@@ -167,8 +174,8 @@ export default function Lightbox({
         {/* ── GRID VIEW ────────────────────────────────────────────────── */}
         {viewMode === "grid" && (
           <div className="flex-1 overflow-y-auto px-6 py-8 md:px-12 md:py-10 max-w-7xl mx-auto w-full">
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between border-b border-black/10 dark:border-white/10 pb-4 gap-2">
-              <span className="text-[10px] uppercase tracking-[0.35em] text-foreground/50 font-medium">
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between border-b border-black/10 pb-4 gap-2">
+              <span className="text-[10px] uppercase tracking-[0.35em] text-foreground/60 font-medium">
                 Carpeta de fotografías / {collectionName ?? "Galería"}
               </span>
               <span className="text-[9px] uppercase tracking-[0.25em] text-accent-gold font-light">
@@ -209,11 +216,12 @@ export default function Lightbox({
 
                 {/* Error fallback */}
                 {hasError && (
-                  <div className="flex flex-col items-center justify-center py-12 px-6 text-center border border-black/10 dark:border-white/10 rounded-xs bg-background/50 max-w-sm mx-auto z-10">
-                    <p className="text-[10px] uppercase tracking-[0.3em] text-foreground/50 mb-3">
+                  <div className="flex flex-col items-center justify-center py-12 px-6 text-center border border-black/10 rounded-xs bg-background/50 max-w-sm mx-auto z-10">
+                    <p className="text-[10px] uppercase tracking-[0.3em] text-foreground/60 mb-3">
                       No fue posible cargar la fotografía
                     </p>
                     <button
+                      type="button"
                       onClick={() => {
                         setErrorUrl(null);
                         setLoadedUrl(null);
@@ -249,7 +257,7 @@ export default function Lightbox({
                     >
                       <SanityImage
                         image={currentPhoto.image ?? currentPhoto.url}
-                        alt={currentPhoto.title ?? collectionName ?? `Photo ${safeIndex + 1}`}
+                        alt={currentPhoto.title ?? collectionName ?? `Foto ${safeIndex + 1}`}
                         fill
                         className="object-contain saturate-[0.95]"
                         sizes="100vw"
@@ -296,7 +304,7 @@ export default function Lightbox({
 
             {/* Bottom bar with metadata & thumbnail strip */}
             {currentPhoto && !isZoomed && (
-              <div className="w-full bg-[#f5f1ea]/90 dark:bg-[#0d0d0d]/90 backdrop-blur-sm border-t border-black/10 dark:border-white/10 px-4 py-3 md:px-8 flex flex-col items-center gap-3 z-30 shrink-0">
+              <div className="w-full bg-[#f5f1ea]/90 backdrop-blur-sm border-t border-black/10 px-4 py-3 md:px-8 flex flex-col items-center gap-3 z-30 shrink-0">
                 {/* Metadata info */}
                 <div className="flex flex-wrap items-center justify-center gap-4 text-center">
                   {currentPhoto.tags && currentPhoto.tags.length > 0 && (
@@ -370,12 +378,14 @@ function LightboxThumbnail({
   const [loaded, setLoaded] = useState(false);
 
   return (
-    <motion.div
+    <motion.button
+      type="button"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.4) }}
       onClick={onSelect}
-      className="group relative aspect-[3/4] overflow-hidden border border-black/10 dark:border-white/10 bg-black/5 cursor-pointer rounded-xs hover:border-accent-gold transition-all duration-300 shadow-xs hover:shadow-lg"
+      aria-label={`Ver foto ${idx + 1} de ${photosLength}`}
+      className="group relative aspect-[3/4] w-full text-left overflow-hidden border border-black/10 bg-black/5 cursor-pointer rounded-xs hover:border-accent-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-gold transition-all duration-300 shadow-xs hover:shadow-lg"
     >
       {!loaded && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/[0.03]">
@@ -406,7 +416,7 @@ function LightboxThumbnail({
           </span>
         )}
       </div>
-    </motion.div>
+    </motion.button>
   );
 }
 
