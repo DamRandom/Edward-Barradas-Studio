@@ -22,9 +22,11 @@ export default defineConfig({
   schema,
   plugins: [
     structureTool({structure}),
-    // Vision is for querying with GROQ from inside the Studio
-    // https://www.sanity.io/docs/the-vision-plugin
-    visionTool({defaultApiVersion: apiVersion}),
+    // Restrict Vision GROQ tool to local development so production /studio
+    // remains functional without exposing raw GROQ querying of private.* docs.
+    ...(process.env.NODE_ENV === 'development'
+      ? [visionTool({defaultApiVersion: apiVersion})]
+      : []),
     media(),
   ],
 })

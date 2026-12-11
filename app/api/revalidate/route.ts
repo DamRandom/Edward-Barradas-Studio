@@ -51,8 +51,7 @@ export async function POST(req: NextRequest) {
       target: type || 'all',
     })
   } catch (err: unknown) {
-    const errorMessage = err instanceof Error ? err.message : 'Error revalidating'
     console.error('Revalidation error:', err)
-    return NextResponse.json({ message: errorMessage }, { status: 500 })
+    return NextResponse.json({ message: 'Error revalidating' }, { status: 500 })
   }
 }

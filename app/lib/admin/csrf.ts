@@ -14,11 +14,14 @@ export function validateSameOrigin(request: Request): NextResponse | null {
     );
   }
 
+  const isProduction = process.env.NODE_ENV === "production";
+
   const origin = request.headers.get("origin");
   if (origin) {
     try {
-      const originHost = new URL(origin).host;
-      if (originHost === host) return null;
+      const parsed = new URL(origin);
+      const protocolOk = !isProduction || parsed.protocol === "https:";
+      if (parsed.host === host && protocolOk) return null;
     } catch {
       // Malformed origin header falls through to 403
     }
@@ -31,8 +34,9 @@ export function validateSameOrigin(request: Request): NextResponse | null {
   const referer = request.headers.get("referer");
   if (referer) {
     try {
-      const refererHost = new URL(referer).host;
-      if (refererHost === host) return null;
+      const parsed = new URL(referer);
+      const protocolOk = !isProduction || parsed.protocol === "https:";
+      if (parsed.host === host && protocolOk) return null;
     } catch {
       // Malformed referer falls through to 403
     }
