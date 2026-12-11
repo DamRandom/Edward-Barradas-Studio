@@ -81,6 +81,15 @@ export default function AdminShell({ username, children }: AdminShellProps) {
 
         <div className="flex flex-col gap-2">
           <Link
+            href="/studio"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[10px] uppercase tracking-[0.24em] text-foreground/60 hover:text-foreground transition-colors"
+          >
+            Sanity Studio ↗
+          </Link>
+
+          <Link
             href="/"
             target="_blank"
             rel="noopener noreferrer"

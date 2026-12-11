@@ -89,15 +89,3 @@ export function recordFailedLogin(request: Request): void {
 export function clearLoginRateLimit(request: Request): void {
   clearScopedLimit("login", request);
 }
-
-export function checkPasswordChangeRateLimit(request: Request) {
-  return checkScopedRateLimit("password-change", request);
-}
-
-export function recordFailedPasswordChange(request: Request): void {
-  recordScopedFailure("password-change", request);
-}
-
-export function clearPasswordChangeRateLimit(request: Request): void {
-  clearScopedLimit("password-change", request);
-}

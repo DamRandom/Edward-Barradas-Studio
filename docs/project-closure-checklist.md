@@ -86,9 +86,8 @@ Project closure requires every item below to be checked off with verified eviden
 - [ ] **Collections CRUD (`/admin/collections`, `/admin/collections/[id]`):** Create, edit metadata, replace cover, reorder photos, edit date/tags, remove photo, delete collection, `my choice` slot-3 protection, and `409` conflict handling verified.
 - [ ] **Bulk Image Uploads (`/admin/photos` & `AssetPickerModal`):** Multi-file drag-and-drop, progress tracking, attachment to collection, and existing asset picker verified.
 - [ ] **Site Settings (`/admin/settings`):** Update Hero / About Portrait / About Background, verify `/` revalidation, restore local fallback, verify old unreferenced asset cleanup.
-- [ ] **Instagram CRUD & Ordering (`/admin/instagram`):** Create, edit URL/image, toggle active, reorder (`publishedAt` swap), delete, and verify `/` displays up to 8 active posts.
-- [ ] **Account Password Change (`/admin/account`):** First-login bootstrap of `private.admin-credentials`, password rotation, immediate rejection of old password, and login with new password verified.
-- [ ] **Session Invalidation:** Existing session cookies immediately fail closed (`307` / `401`) after password change.
+- [ ] **Instagram (`/admin/instagram`):** 8 espacios permanentes (`Espacio #1`–`#8`), sustitución, reordenamiento (`publishedAt` swap), verificación de integridad, rechazo de creación/eliminación/ocultación y revalidación de `/`.
+- [ ] **Account (`/admin/account`):** Muestra usuario, inicio y expiración de sesión (cambio de contraseña en panel retirado por alcance).
 - [ ] **Logout:** Clears `eb_admin_session` cookie and redirects to `/admin/login`.
 - [ ] **`/studio` Fallback:** Accessible in Preview/Production with Vision tool hidden in production.
 

@@ -1,4 +1,4 @@
-import { listAdminInstagramPosts } from "@/app/lib/admin/instagram";
+import { getAdminInstagramSlotsState } from "@/app/lib/admin/instagram";
 import { isSanityWriteConfigured } from "@/sanity/lib/writeClient";
 import InstagramClient from "./InstagramClient";
 
@@ -13,6 +13,6 @@ export default async function AdminInstagramPage() {
     );
   }
 
-  const posts = await listAdminInstagramPosts();
-  return <InstagramClient initialPosts={posts} />;
+  const { posts, integrity } = await getAdminInstagramSlotsState();
+  return <InstagramClient initialPosts={posts} initialIntegrity={integrity} />;
 }

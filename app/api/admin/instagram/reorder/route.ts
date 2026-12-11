@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { validateSameOrigin } from "@/app/lib/admin/csrf";
 import {
   getAdminInstagramPost,
-  listAdminInstagramPosts,
+  getAdminInstagramSlotsState,
   swapInstagramOrderSchema,
 } from "@/app/lib/admin/instagram";
 import { revalidateSanityContent } from "@/app/lib/admin/revalidate";
@@ -88,9 +88,9 @@ export async function PUT(request: Request) {
 
     revalidateSanityContent("instagramPost");
 
-    const posts = await listAdminInstagramPosts();
+    const { posts, integrity } = await getAdminInstagramSlotsState();
     return NextResponse.json(
-      { ok: true, posts },
+      { ok: true, posts, integrity },
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {

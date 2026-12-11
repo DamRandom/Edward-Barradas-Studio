@@ -6,7 +6,7 @@ import {
 } from "@/app/lib/admin/collections";
 import { getSanityRawWriteClient } from "@/sanity/lib/writeClient";
 
-export const PUBLIC_INSTAGRAM_DISPLAY_LIMIT = 8;
+export const PERMANENT_INSTAGRAM_SLOTS = 8;
 
 const HTTP_URL_SCHEMA = z
   .string()
@@ -24,36 +24,32 @@ const HTTP_URL_SCHEMA = z
     { message: "La URL debe comenzar con http:// o https://." }
   );
 
-export const createInstagramPostSchema = z.object({
-  title: z.string().trim().min(1, "El título interno es obligatorio.").max(120),
-  imageAssetId: SANITY_ASSET_ID_SCHEMA,
-  url: HTTP_URL_SCHEMA,
-  publishedAt: z.string().datetime({ offset: true }).optional(),
-  isActive: z.boolean().optional(),
-});
-
-export const updateInstagramPostSchema = z
+/**
+ * Only slot replacement fields are permitted. `.strict()` ensures attempts to
+ * pass `isActive` or unknown fields are rejected server-side with HTTP 400.
+ */
+export const replaceInstagramSlotSchema = z
   .object({
     _rev: z.string().trim().min(1, "Falta la revisión del documento (_rev)."),
-    title: z.string().trim().min(1, "El título no puede estar vacío.").max(120).optional(),
+    title: z
+      .string()
+      .trim()
+      .min(1, "El título no puede estar vacío.")
+      .max(120)
+      .optional(),
     imageAssetId: SANITY_ASSET_ID_SCHEMA.optional(),
     url: HTTP_URL_SCHEMA.optional(),
     publishedAt: z.string().datetime({ offset: true }).optional(),
-    isActive: z.boolean().optional(),
   })
+  .strict()
   .refine(
     (data) =>
       data.title !== undefined ||
       data.imageAssetId !== undefined ||
       data.url !== undefined ||
-      data.publishedAt !== undefined ||
-      data.isActive !== undefined,
-    { message: "Debe proporcionar al menos un campo para actualizar." }
+      data.publishedAt !== undefined,
+    { message: "Debe proporcionar al menos un campo para sustituir." }
   );
-
-export const deleteInstagramPostSchema = z.object({
-  _rev: z.string().trim().min(1, "Falta la revisión del documento (_rev)."),
-});
 
 export const swapInstagramOrderSchema = z.object({
   first: z.object({
@@ -78,6 +74,14 @@ export interface AdminInstagramPost {
   hasDraft: boolean;
 }
 
+export interface InstagramSlotsIntegrity {
+  expectedCount: number;
+  actualCount: number;
+  inactiveCount: number;
+  valid: boolean;
+  error?: string;
+}
+
 const IMAGE_PROJECTION = `{
   asset,
   hotspot,
@@ -88,6 +92,40 @@ const IMAGE_PROJECTION = `{
   "aspectRatio": asset->metadata.dimensions.aspectRatio,
   "lqip": asset->metadata.lqip
 }`;
+
+export function evaluateInstagramSlotsIntegrity(
+  posts: AdminInstagramPost[]
+): InstagramSlotsIntegrity {
+  const actualCount = posts.length;
+  const inactiveCount = posts.filter((p) => !p.isActive).length;
+
+  if (actualCount !== PERMANENT_INSTAGRAM_SLOTS) {
+    return {
+      expectedCount: PERMANENT_INSTAGRAM_SLOTS,
+      actualCount,
+      inactiveCount,
+      valid: false,
+      error: `Inconsistencia en el Diario de Instagram: se esperaban exactamente ${PERMANENT_INSTAGRAM_SLOTS} espacios permanentes, pero Sanity contiene ${actualCount} documento(s). No se han realizado cambios automáticos; revisa el dataset antes de continuar.`,
+    };
+  }
+
+  if (inactiveCount > 0) {
+    return {
+      expectedCount: PERMANENT_INSTAGRAM_SLOTS,
+      actualCount,
+      inactiveCount,
+      valid: false,
+      error: `Inconsistencia en el Diario de Instagram: hay ${inactiveCount} espacio(s) marcado(s) como oculto(s) en Sanity. Todos los ${PERMANENT_INSTAGRAM_SLOTS} espacios deben permanecer activos.`,
+    };
+  }
+
+  return {
+    expectedCount: PERMANENT_INSTAGRAM_SLOTS,
+    actualCount,
+    inactiveCount: 0,
+    valid: true,
+  };
+}
 
 export async function listAdminInstagramPosts(): Promise<AdminInstagramPost[]> {
   const rawClient = getSanityRawWriteClient();
@@ -122,18 +160,33 @@ export async function listAdminInstagramPosts(): Promise<AdminInstagramPost[]> {
 
   const draftSet = new Set(draftIds.map((id) => id.replace(/^drafts\./, "")));
 
-  return published.map((post) => ({
-    ...post,
-    isActive: post.isActive ?? true,
-    hasDraft: draftSet.has(post._id),
+  return published.map((doc) => ({
+    _id: doc._id,
+    _rev: doc._rev,
+    title: doc.title,
+    image: doc.image,
+    url: doc.url,
+    publishedAt: doc.publishedAt,
+    _createdAt: doc._createdAt,
+    isActive: doc.isActive !== false,
+    hasDraft: draftSet.has(doc._id),
   }));
+}
+
+export async function getAdminInstagramSlotsState(): Promise<{
+  posts: AdminInstagramPost[];
+  integrity: InstagramSlotsIntegrity;
+}> {
+  const posts = await listAdminInstagramPosts();
+  const integrity = evaluateInstagramSlotsIntegrity(posts);
+  return { posts, integrity };
 }
 
 export async function getAdminInstagramPost(
   id: string
 ): Promise<AdminInstagramPost | null> {
   const rawClient = getSanityRawWriteClient();
-  const [doc, draftId] = await Promise.all([
+  const [published, draftId] = await Promise.all([
     rawClient.fetch<{
       _id: string;
       _rev: string;
@@ -144,7 +197,7 @@ export async function getAdminInstagramPost(
       _createdAt: string;
       isActive?: boolean;
     } | null>(
-      `*[_type == "instagramPost" && _id == $id && !(_id in path("drafts.**"))][0] {
+      `*[_type == "instagramPost" && _id == $id][0] {
         _id,
         _rev,
         title,
@@ -156,17 +209,22 @@ export async function getAdminInstagramPost(
       }`,
       { id }
     ),
-    rawClient.fetch<string | null>(
-      `*[_type == "instagramPost" && _id == $draftId][0]._id`,
-      { draftId: `drafts.${id}` }
-    ),
+    rawClient.fetch<string | null>(`*[_id == $draftId][0]._id`, {
+      draftId: `drafts.${id}`,
+    }),
   ]);
 
-  if (!doc) return null;
+  if (!published) return null;
 
   return {
-    ...doc,
-    isActive: doc.isActive ?? true,
+    _id: published._id,
+    _rev: published._rev,
+    title: published.title,
+    image: published.image,
+    url: published.url,
+    publishedAt: published.publishedAt,
+    _createdAt: published._createdAt,
+    isActive: published.isActive !== false,
     hasDraft: Boolean(draftId),
   };
 }

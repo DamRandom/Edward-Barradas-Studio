@@ -1,18 +1,11 @@
 import { NextResponse } from "next/server";
-import { sanityImageAssetExists } from "@/app/lib/admin/assets";
-import { buildImageFieldValue } from "@/app/lib/admin/collections";
 import { validateSameOrigin } from "@/app/lib/admin/csrf";
 import {
-  createInstagramPostSchema,
-  getAdminInstagramPost,
-  listAdminInstagramPosts,
+  getAdminInstagramSlotsState,
+  PERMANENT_INSTAGRAM_SLOTS,
 } from "@/app/lib/admin/instagram";
-import { revalidateSanityContent } from "@/app/lib/admin/revalidate";
 import { requireAdminApiSession } from "@/app/lib/admin/session";
-import {
-  getSanityWriteClient,
-  isSanityWriteConfigured,
-} from "@/sanity/lib/writeClient";
+import { isSanityWriteConfigured } from "@/sanity/lib/writeClient";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
@@ -28,20 +21,28 @@ export async function GET() {
   }
 
   try {
-    const posts = await listAdminInstagramPosts();
+    const { posts, integrity } = await getAdminInstagramSlotsState();
     return NextResponse.json(
-      { posts },
+      { posts, integrity },
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error("Admin list instagram posts error:", err instanceof Error ? err.message : "Unknown error");
+    console.error(
+      "Admin list instagram posts error:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
     return NextResponse.json(
-      { error: "No fue posible cargar las publicaciones de Instagram." },
+      { error: "No fue posible cargar los espacios del Diario de Instagram." },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
 
+/**
+ * Creating new Instagram posts is permanently prohibited: the Diario de
+ * Instagram consists of exactly 8 permanent slots that may only be replaced
+ * or reordered.
+ */
 export async function POST(request: Request) {
   const csrfError = validateSameOrigin(request);
   if (csrfError) return csrfError;
@@ -49,54 +50,16 @@ export async function POST(request: Request) {
   const auth = await requireAdminApiSession();
   if (auth.errorResponse) return auth.errorResponse;
 
-  if (!isSanityWriteConfigured()) {
-    return NextResponse.json(
-      { error: "Sanity write client no configurado." },
-      { status: 503, headers: NO_STORE_HEADERS }
-    );
-  }
-
-  try {
-    const body: unknown = await request.json().catch(() => null);
-    const parsed = createInstagramPostSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Datos de publicación inválidos." },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
+  return NextResponse.json(
+    {
+      error: `El Diario de Instagram tiene exactamente ${PERMANENT_INSTAGRAM_SLOTS} espacios permanentes. No se permite crear publicaciones nuevas; sustituye uno de los espacios existentes.`,
+    },
+    {
+      status: 405,
+      headers: {
+        ...NO_STORE_HEADERS,
+        Allow: "GET",
+      },
     }
-
-    const { title, imageAssetId, url, publishedAt, isActive } = parsed.data;
-    const exists = await sanityImageAssetExists(imageAssetId);
-    if (!exists) {
-      return NextResponse.json(
-        { error: "La imagen seleccionada no existe en Sanity." },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
-    }
-
-    const writeClient = getSanityWriteClient();
-    const created = await writeClient.create({
-      _type: "instagramPost",
-      title,
-      image: buildImageFieldValue(imageAssetId),
-      url,
-      publishedAt: publishedAt ?? new Date().toISOString(),
-      isActive: isActive ?? true,
-    });
-
-    revalidateSanityContent("instagramPost");
-
-    const post = await getAdminInstagramPost(created._id);
-    return NextResponse.json(
-      { ok: true, post },
-      { status: 201, headers: NO_STORE_HEADERS }
-    );
-  } catch (err) {
-    console.error("Admin create instagram post error:", err instanceof Error ? err.message : "Unknown error");
-    return NextResponse.json(
-      { error: "No fue posible crear la publicación de Instagram." },
-      { status: 500, headers: NO_STORE_HEADERS }
-    );
-  }
+  );
 }

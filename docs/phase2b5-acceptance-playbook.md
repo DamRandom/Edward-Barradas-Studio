@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-10  
 **Línea base técnica:** `next@16.5.1`, `eslint-config-next@16.5.1`, `react@19.2.3`, `sanity@4.22.1`, `@vercel/blob@2.9.0`, `zod@4.6.7`.  
-**Estado de pruebas locales automatizadas:** `npx tsc --noEmit` (PASS), `npm run lint` (PASS), `npx next build --webpack` (PASS), suite HTTP pública/seguridad (`19/19` PASS) y suite autenticada de módulos `/admin` (`21/21` PASS).
+**Estado de pruebas locales automatizadas:** `npx tsc --noEmit` (PASS), `npm run lint` (PASS), `npx next build --webpack` (PASS, `21/21` páginas), suite HTTP pública/seguridad (`19/19` PASS) y suite autenticada de módulos `/admin` (`25/25` PASS).
 
 ---
 
@@ -10,12 +10,12 @@
 
 | Módulo | Ruta | Estado de Implementación | Persistencia / Revalidación | Verificado Localmente (Next 16.5.1) | Pendiente en Vercel Preview |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Dashboard** | `/admin` | **Completo** (sin placeholders) | Lectura en vivo desde Sanity (colecciones, fotos, Instagram, Site Settings) | SSR `200`, métricas reales (`3` colecciones, `17` fotos, `8/8` IG, `0/3` Site Settings) | Verificación visual y accesos directos en Preview |
+| **Dashboard** | `/admin` | **Completo** (simplificado móvil/escritorio, sin bloque de bienvenida ni Accesos Directos) | Lectura en vivo desde Sanity (colecciones, fotos, Site Settings) | SSR `200`, tarjetas compactas (`3 colecciones`, `17 fotografías`, `Diario de Instagram` sin contador, `Sitio Web`) | Verificación visual móvil y escritorio en Preview |
 | **Collections** | `/admin/collections`, `/admin/collections/[id]` | **Completo** | Sanity write client + `_rev` (`409`) + limpieza post-commit de assets sin uso + revalida `collection`, `/`, `/gallery` | SSR `200`, GET API `200` (`3` colecciones), `53` assets en picker | Smoke test CRUD + `my choice` + revalidación real en Preview |
 | **Photos / Uploads** | `/admin/photos` + `AssetPickerModal` | **Completo** (endurecido en P1: reintentos `403`/`404` y aislamiento de `onAssetReady`) | Staging privado Vercel Blob → stream servidor → Sanity Assets → borrado temporal + sweep + `ttlDays: 1` | SSR `200`, validaciones `>40 MB` (`400`), MIME inválido (`400`), ticket alterado (`403`); prueba real local previa con `37.09 MB` | **CRÍTICO (Phase 2B.5):** Subida real de `35–40 MB`, lote concurrente, cancelación, reintento y borrado en Blob privado sobre Fluid Compute |
 | **Site Settings** | `/admin/settings` | **Completo** | Singleton `siteSettings` + `_rev` (`409`) + restauración a fallback local + limpieza de asset sin uso + revalida `siteSettings`, `/` | SSR `200`, GET API `200`, modal con tecla `Escape` | Cambio real de imagen Hero/About + restauración + verificación en `/` |
-| **Instagram** | `/admin/instagram` | **Completo** | CRUD completo + validación estricta `http://`/`https://` + toggle `isActive` + reordenamiento por intercambio de `publishedAt` + límite de `8` visibles + revalida `instagramPost`, `/` | SSR `200`, GET API `200` (`8` posts), rechazo de `javascript:` (`400`), modales con `Escape` | Crear, reordenar, ocultar/activar y eliminar un post de prueba + confirmar en `/` |
-| **Account & Auth** | `/admin/account`, `/admin/login` | **Completo** | `private.admin-credentials` (`crypto.scrypt`), bootstrap atómico, rotación de `sessionVersion` + `credHash`, rate limit (`5/15m`), CSRF `https:` en producción | Login inválido (`401`), login válido (`200` + cookie `HttpOnly`), sesión (`200`), contraseña `<12` (`400`), cookie alterada (`401`), logout (`Max-Age=0`), más `23/23` pruebas previas de rotación | Bootstrap inicial en Preview, cambio de contraseña en panel, invalidación inmediata de sesiones y re-login |
+| **Instagram** | `/admin/instagram` | **Completo** (8 espacios permanentes `Espacio #1`–`#8`, solo `Sustituir` y reordenar) | Verificación de integridad `=== 8` en GET + sustitución (`PATCH`) con `_rev` (`409`) + reordenamiento (`PUT`) + `POST`/`DELETE` bloqueados (`405`) + `isActive` bloqueado (`400`) + limpieza segura de asset sustituido + revalida `instagramPost`, `/` | SSR `200`, GET `200` con `integrity.valid: true` (`8` espacios), `POST`→`405`, `DELETE`→`405`, `isActive: false`→`400`, `javascript:`→`400`, `_rev` obsoleto→`409` | Sustituir y reordenar un espacio en Preview y confirmar revalidación en `/` |
+| **Account & Auth** | `/admin/account`, `/admin/login` | **Completo** (cambio de contraseña retirado por alcance; solo sesión activa y cierre de sesión) | `private.admin-credentials` (`crypto.scrypt`), bootstrap atómico, rate limit (`5/15m`), CSRF `https:` en producción | Login inválido (`401`), login válido (`200` + cookie `HttpOnly`), sesión (`200`), cookie alterada (`401`), logout (`Max-Age=0`) | Bootstrap inicial en Preview, sesión activa y cierre de sesión |
 
 ---
 
@@ -33,9 +33,11 @@
 - [ ] Probar `Cerrar sesión` desde el menú lateral y desde `/admin/account` → limpia la cookie y al presionar "Atrás" en el navegador `/admin` vuelve a redirigir a `/admin/login`.
 
 ### 2.2 Dashboard (`/admin`)
-- [ ] Verificar que las 4 tarjetas de métricas muestran cifras reales consistentes con Sanity (colecciones, fotos, Instagram activas/8, imágenes de Sitio Web personalizadas/3).
-- [ ] Verificar que "Colecciones Recientes" lista las colecciones reales con sus miniaturas y conteo correcto de fotos.
-- [ ] Comprobar que todos los accesos directos (`+ Subir fotografías`, `Ver colecciones`, `Carga masiva`, `Sitio Web`, `Instagram`, `Cuenta`, `Sanity Studio ↗`) navegan correctamente sin errores 404/500.
+- [ ] Verificar que no aparece bloque de bienvenida ni sección `Accesos Directos`.
+- [ ] Verificar que `Subir fotografías` (sin `+`) y `Ver colecciones` aparecen en la misma fila en móvil con idénticas dimensiones y sin desbordamientos.
+- [ ] Verificar que las tarjetas compactas muestran `X colecciones`, `X fotografías`, `Diario de Instagram` (sin contador) y `Sitio Web`.
+- [ ] Verificar en `Colecciones Recientes` que cada ítem muestra miniatura, nombre, cantidad de fotos, fecha completa en línea independiente (ej. `11 de agosto de 2026`) y botón `Gestionar`.
+- [ ] Comprobar que el menú superior permite navegar a todos los módulos (`Panel`, `Colecciones`, `Fotografías`, `Sitio Web`, `Instagram`, `Cuenta`).
 
 ### 2.3 Collections (`/admin/collections` y `/admin/collections/[id]`)
 - [ ] **Crear:** Crear una colección de prueba (`"Prueba Preview 2B5"`), seleccionar portada desde el `AssetPickerModal` (o subir una nueva), guardar y verificar que aparece al recargar la página.
@@ -56,23 +58,15 @@
 - [ ] Confirmar que si la imagen reemplazada no tenía otras referencias en Sanity, se limpió correctamente sin afectar assets compartidos.
 
 ### 2.5 Instagram (`/admin/instagram`)
-- [ ] Verificar que el listado muestra los 8 posts actuales con sus badges `#1 En inicio` … `#8 En inicio`.
-- [ ] **Validación de error:** Intentar guardar una URL inválida (sin `https://` o con `javascript:`) → debe rechazar con mensaje claro.
-- [ ] **Crear y ocultar/activar:** Crear un post de prueba con `isActive: false`, confirmar que aparece como `Oculto` y **no** altera los 8 posts públicos en `/`; luego activarlo y verificar en `/` que aparecen como máximo 8 posts activos.
-- [ ] **Reordenamiento:** Usar las flechas `←` / `→` para intercambiar dos posts, confirmar que el nuevo orden persiste tras recargar y se refleja en `/`.
-- [ ] **Eliminar:** Eliminar el post de prueba (confirmar modal y cierre con `Escape`), verificar limpieza de asset si no era compartido y confirmar que `/` vuelve a mostrar los 8 posts originales.
+- [ ] Verificar que el listado muestra exactamente `Espacio #1` a `Espacio #8` sin botones `+ Nueva Publicación`, `Eliminar` ni `Ocultar`/`Activar`.
+- [ ] **Validación de error:** Intentar guardar una URL inválida (sin `https://` o con `javascript:`) al sustituir un espacio → debe rechazar con mensaje claro.
+- [ ] **Sustitución:** Usar `Sustituir` en un espacio, elegir/subir fotografía, guardar y confirmar que se conservan exactamente los 8 espacios, se revalida `/` y el asset sustituido se limpia solo si no tenía otras referencias.
+- [ ] **Reordenamiento:** Usar las flechas `←` / `→` para intercambiar dos espacios, confirmar que el nuevo orden persiste tras recargar y se refleja en `/`.
+- [ ] **Restricciones backend:** Confirmar que intentos directos a `POST /api/admin/instagram` (`405`), `DELETE /api/admin/instagram/[id]` (`405`) y `PATCH` con `isActive: false` (`400`) son rechazados.
 
 ### 2.6 Account (`/admin/account`)
-- [ ] Verificar que muestra el usuario autenticado, fecha de inicio de sesión y fecha de expiración (7 días).
-- [ ] **Validaciones:** Probar nueva contraseña de `< 12` caracteres, confirmación distinta, contraseña actual incorrecta y reutilización de la contraseña actual → todas deben rechazarse con mensajes seguros.
-- [ ] **Cambio de contraseña e invalidación de sesiones:**
-  1. Abrir una **segunda ventana en modo incógnito** con sesión iniciada en `/admin`.
-  2. En la ventana principal, cambiar la contraseña en `/admin/account`.
-  3. Confirmar redirección automática a `/admin/login?passwordChanged=1`.
-  4. Recargar la **ventana incógnito** → debe cerrarse automáticamente (`307` a `/admin/login`) porque `sessionVersion` cambió.
-  5. Intentar iniciar sesión con la contraseña anterior → debe fallar (`401`).
-  6. Iniciar sesión con la nueva contraseña → debe ingresar correctamente a `/admin`.
-  *(Si se realizó con contraseña temporal de prueba, restaurar finalmente la contraseña definitiva del fotógrafo).*
+- [ ] Verificar que muestra únicamente el usuario autenticado, fecha de inicio de sesión, fecha de expiración (7 días) y el botón `Cerrar sesión` (sin formulario de cambio de contraseña).
+- [ ] Probar `Cerrar sesión` y confirmar redirección a `/admin/login` e invalidación inmediata de la cookie de sesión.
 
 ---
 
@@ -148,9 +142,9 @@ Se ejecutó una **nueva suite de integración local autenticada no destructiva**
 | :--- | :---: | :--- |
 | `npx tsc --noEmit` | **PASS** | `0` errores |
 | `npm run lint` | **PASS** | `0` errores, `0` advertencias |
-| `npx next build --webpack` | **PASS** | `22/22` páginas estáticas/SSG + todas las rutas dinámicas y `/studio` |
+| `npx next build --webpack` | **PASS** | `21/21` páginas estáticas/SSG + todas las rutas dinámicas y `/studio` |
 | Suite HTTP pública, headers y guardas sin sesión (`verify_remediation.cjs`) | **19 / 19 PASS** | Headers globales + HSTS, `X-Frame-Options: DENY` en `/admin`, `/robots.txt`, `/sitemap.xml`, `/studio` `200`, `/admin` `307`, 5 APIs `401`, CSRF `403` |
-| **Nueva suite autenticada de módulos `/admin` (`test_admin_acceptance.cjs`)** | **21 / 21 PASS** | Login inválido (`401`), login válido (`200` + cookie `HttpOnly`), `/api/admin/auth/session` (`200`), SSR `200` en las 6 páginas (`/admin`, `/collections`, `/photos`, `/settings`, `/instagram`, `/account`), GET `200` en las 4 APIs de lectura (`3` colecciones, `53` assets, `siteSettings`, `8` posts IG), rechazos de validación (`>40 MB` → `400`, MIME PDF → `400`, ticket alterado → `403`, `javascript:` URL en IG → `400`, contraseña `<12` → `400`), cookie alterada → `401`, logout (`Max-Age=0`), y dataset de producción verificado intacto (`53` assets, `3` colecciones, `8` posts IG, `0` docs `private.*`) |
+| **Suite autenticada de módulos `/admin` y 8 espacios de Instagram (`test_admin_acceptance.cjs`)** | **25 / 25 PASS** | Login inválido (`401`), login válido (`200` + cookie `HttpOnly`), `/api/admin/auth/session` (`200`), SSR `200` en las 6 páginas (`/admin`, `/collections`, `/photos`, `/settings`, `/instagram`, `/account`), GET `200` en las 4 APIs de lectura (`3` colecciones, `53` assets, `siteSettings`, `8` espacios IG con `integrity.valid: true`), rechazos de carga (`>40 MB` → `400`, MIME PDF → `400`, ticket alterado → `403`), controles de 8 espacios permanentes de Instagram (`POST` → `405`, `DELETE` → `405`, `PATCH isActive: false` → `400`, `PATCH` URL `javascript:` → `400`, `PATCH _rev` obsoleto → `409`), `POST /api/admin/auth/password` eliminado (`404`), cookie alterada → `401`, logout (`Max-Age=0`), y dataset de producción verificado intacto (`53` assets, `3` colecciones, `8` espacios IG) |
 | **Fallos detectados en pruebas locales** | **0 fallos** | Ninguna regresión funcional ni de seguridad |
 
 ---

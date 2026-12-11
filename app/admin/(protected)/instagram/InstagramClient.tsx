@@ -7,13 +7,15 @@ import type {
   ExistingSanityAsset,
 } from "@/app/lib/admin/assets";
 import {
-  PUBLIC_INSTAGRAM_DISPLAY_LIMIT,
+  PERMANENT_INSTAGRAM_SLOTS,
   type AdminInstagramPost,
+  type InstagramSlotsIntegrity,
 } from "@/app/lib/admin/instagram";
 import AssetPickerModal from "../collections/AssetPickerModal";
 
 interface InstagramClientProps {
   initialPosts: AdminInstagramPost[];
+  initialIntegrity: InstagramSlotsIntegrity;
 }
 
 function formatDate(iso?: string): string {
@@ -21,9 +23,9 @@ function formatDate(iso?: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("es-PE", {
-    year: "numeric",
-    month: "short",
     day: "numeric",
+    month: "long",
+    year: "numeric",
   });
 }
 
@@ -44,193 +46,107 @@ function formatCleanupNotice(cleanup?: AssetCleanupResult): string | null {
 
 export default function InstagramClient({
   initialPosts,
+  initialIntegrity,
 }: InstagramClientProps) {
   const [posts, setPosts] = useState<AdminInstagramPost[]>(initialPosts);
+  const [integrity, setIntegrity] =
+    useState<InstagramSlotsIntegrity>(initialIntegrity);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
-  // Create / Edit modal state
-  const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
-  const [editingPost, setEditingPost] = useState<AdminInstagramPost | null>(null);
+  // Replace slot modal state
+  const [replacingPost, setReplacingPost] = useState<AdminInstagramPost | null>(
+    null
+  );
+  const [replacingSlotNumber, setReplacingSlotNumber] = useState<number>(1);
   const [formTitle, setFormTitle] = useState("");
   const [formUrl, setFormUrl] = useState("");
-  const [formDate, setFormDate] = useState("");
-  const [formActive, setFormActive] = useState(true);
   const [selectedAsset, setSelectedAsset] = useState<ExistingSanityAsset | null>(
     null
   );
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
-  // Delete confirmation modal
-  const [deleteTarget, setDeleteTarget] = useState<AdminInstagramPost | null>(
-    null
-  );
-
   useEffect(() => {
-    if (!modalMode && !deleteTarget) return;
+    if (!replacingPost) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || isBusy || isPickerOpen) return;
-      if (deleteTarget) setDeleteTarget(null);
-      else if (modalMode) setModalMode(null);
+      if (e.key === "Escape" && !isBusy && !isPickerOpen) {
+        setReplacingPost(null);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [modalMode, deleteTarget, isBusy, isPickerOpen]);
+  }, [replacingPost, isBusy, isPickerOpen]);
 
-  async function refreshPosts() {
+  async function refreshSlots() {
     const res = await fetch("/api/admin/instagram", { cache: "no-store" });
-    const data: { posts?: AdminInstagramPost[] } = await res
-      .json()
-      .catch(() => ({}));
+    const data: {
+      posts?: AdminInstagramPost[];
+      integrity?: InstagramSlotsIntegrity;
+    } = await res.json().catch(() => ({}));
     if (res.ok && data.posts) {
       setPosts(data.posts);
+      if (data.integrity) setIntegrity(data.integrity);
     }
   }
 
-  function openCreateModal() {
+  function openReplaceModal(post: AdminInstagramPost, slotNumber: number) {
     setErrorMessage(null);
-    setModalMode("create");
-    setEditingPost(null);
-    setFormTitle("");
-    setFormUrl("");
-    setFormDate(new Date().toISOString().substring(0, 10));
-    setFormActive(true);
-    setSelectedAsset(null);
-  }
-
-  function openEditModal(post: AdminInstagramPost) {
-    setErrorMessage(null);
-    setModalMode("edit");
-    setEditingPost(post);
+    setReplacingPost(post);
+    setReplacingSlotNumber(slotNumber);
     setFormTitle(post.title);
     setFormUrl(post.url);
-    setFormDate((post.publishedAt ?? post._createdAt).substring(0, 10));
-    setFormActive(post.isActive);
     setSelectedAsset(null);
   }
 
-  async function handleSubmitForm(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmitReplace(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (isBusy) return;
+    if (isBusy || !replacingPost) return;
 
     setErrorMessage(null);
     setStatusMessage(null);
     setIsBusy(true);
 
     try {
-      const publishedAt = formDate
-        ? new Date(`${formDate}T12:00:00.000Z`).toISOString()
-        : undefined;
-
-      if (modalMode === "create") {
-        if (!selectedAsset) {
-          setErrorMessage("Debes seleccionar o subir una imagen.");
-          setIsBusy(false);
-          return;
-        }
-
-        const res = await fetch("/api/admin/instagram", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: formTitle.trim(),
-            imageAssetId: selectedAsset._id,
-            url: formUrl.trim(),
-            publishedAt,
-            isActive: formActive,
-          }),
-        });
-
-        const data: { error?: string } = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setErrorMessage(data.error ?? "No fue posible crear la publicación.");
-          setIsBusy(false);
-          return;
-        }
-
-        await refreshPosts();
-        setModalMode(null);
-        setStatusMessage(
-          "Publicación de Instagram creada y página principal revalidada."
-        );
-      } else if (modalMode === "edit" && editingPost) {
-        const payload: Record<string, unknown> = {
-          _rev: editingPost._rev,
-          title: formTitle.trim(),
-          url: formUrl.trim(),
-          publishedAt,
-          isActive: formActive,
-        };
-        if (selectedAsset) {
-          payload.imageAssetId = selectedAsset._id;
-        }
-
-        const res = await fetch(`/api/admin/instagram/${editingPost._id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-
-        const data: {
-          error?: string;
-          assetCleanup?: AssetCleanupResult;
-        } = await res.json().catch(() => ({}));
-
-        if (!res.ok) {
-          setErrorMessage(
-            data.error ?? "No fue posible actualizar la publicación."
-          );
-          if (res.status === 409) await refreshPosts();
-          setIsBusy(false);
-          return;
-        }
-
-        await refreshPosts();
-        setModalMode(null);
-        const cleanupNote = formatCleanupNotice(data.assetCleanup);
-        setStatusMessage(
-          cleanupNote
-            ? `Publicación actualizada y portada revalidada. ${cleanupNote}.`
-            : "Publicación actualizada y portada revalidada."
-        );
+      const payload: Record<string, unknown> = {
+        _rev: replacingPost._rev,
+        title: formTitle.trim(),
+        url: formUrl.trim(),
+      };
+      if (selectedAsset) {
+        payload.imageAssetId = selectedAsset._id;
       }
-    } catch {
-      setErrorMessage("Error de conexión al guardar la publicación.");
-    } finally {
-      setIsBusy(false);
-    }
-  }
 
-  async function handleToggleActive(post: AdminInstagramPost) {
-    if (isBusy) return;
-    setErrorMessage(null);
-    setStatusMessage(null);
-    setIsBusy(true);
-
-    try {
-      const res = await fetch(`/api/admin/instagram/${post._id}`, {
+      const res = await fetch(`/api/admin/instagram/${replacingPost._id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          _rev: post._rev,
-          isActive: !post.isActive,
-        }),
+        body: JSON.stringify(payload),
       });
-      const data: { error?: string } = await res.json().catch(() => ({}));
+
+      const data: {
+        error?: string;
+        assetCleanup?: AssetCleanupResult;
+      } = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        setErrorMessage(data.error ?? "No fue posible cambiar el estado.");
-        if (res.status === 409) await refreshPosts();
+        setErrorMessage(
+          data.error ?? "No fue posible sustituir el espacio de Instagram."
+        );
+        if (res.status === 409) await refreshSlots();
+        setIsBusy(false);
         return;
       }
-      await refreshPosts();
+
+      await refreshSlots();
+      setReplacingPost(null);
+      const cleanupNote = formatCleanupNotice(data.assetCleanup);
       setStatusMessage(
-        !post.isActive
-          ? `Publicación "${post.title}" activada en la portada.`
-          : `Publicación "${post.title}" ocultada de la portada.`
+        cleanupNote
+          ? `Espacio #${replacingSlotNumber} sustituido y portada revalidada. ${cleanupNote}.`
+          : `Espacio #${replacingSlotNumber} sustituido y portada revalidada.`
       );
     } catch {
-      setErrorMessage("Error de conexión al cambiar el estado.");
+      setErrorMessage("Error de conexión al sustituir el espacio.");
     } finally {
       setIsBusy(false);
     }
@@ -255,94 +171,52 @@ export default function InstagramClient({
         }),
       });
 
-      const data: { posts?: AdminInstagramPost[]; error?: string } = await res
-        .json()
-        .catch(() => ({}));
+      const data: {
+        posts?: AdminInstagramPost[];
+        integrity?: InstagramSlotsIntegrity;
+        error?: string;
+      } = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setErrorMessage(data.error ?? "No fue posible reordenar.");
-        if (res.status === 409) await refreshPosts();
+        setErrorMessage(data.error ?? "No fue posible reordenar los espacios.");
+        if (res.status === 409) await refreshSlots();
         return;
       }
 
       if (data.posts) setPosts(data.posts);
-      setStatusMessage("Orden de publicaciones actualizado y portada revalidada.");
+      if (data.integrity) setIntegrity(data.integrity);
+      setStatusMessage("Orden de los espacios actualizado y portada revalidada.");
     } catch {
-      setErrorMessage("Error de conexión al reordenar.");
+      setErrorMessage("Error de conexión al reordenar los espacios.");
     } finally {
       setIsBusy(false);
     }
   }
-
-  async function handleConfirmDelete() {
-    if (!deleteTarget || isBusy) return;
-    setErrorMessage(null);
-    setStatusMessage(null);
-    setIsBusy(true);
-
-    try {
-      const res = await fetch(`/api/admin/instagram/${deleteTarget._id}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ _rev: deleteTarget._rev }),
-      });
-
-      const data: {
-        error?: string;
-        assetCleanup?: AssetCleanupResult;
-      } = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setErrorMessage(data.error ?? "No fue posible eliminar la publicación.");
-        if (res.status === 409) await refreshPosts();
-        setDeleteTarget(null);
-        return;
-      }
-
-      await refreshPosts();
-      const cleanupNote = formatCleanupNotice(data.assetCleanup);
-      setStatusMessage(
-        cleanupNote
-          ? `Publicación "${deleteTarget.title}" eliminada. ${cleanupNote}.`
-          : `Publicación "${deleteTarget.title}" eliminada correctamente.`
-      );
-      setDeleteTarget(null);
-    } catch {
-      setErrorMessage("Error de conexión al eliminar la publicación.");
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  const activePosts = posts.filter((p) => p.isActive);
-  let activeRankCounter = 0;
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-black/10 pb-6">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.35em] text-foreground/45">
-            Social / IG
-          </p>
-          <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-light text-foreground">
-            Diario de Instagram
-          </h1>
-          <p className="mt-2 text-xs text-foreground/60">
-            {activePosts.length} activas de {posts.length} totales · La portada
-            muestra las primeras{" "}
-            <strong>{PUBLIC_INSTAGRAM_DISPLAY_LIMIT}</strong> publicaciones
-            activas (ordenadas por fecha descendente).
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="bg-foreground text-background px-5 py-3 text-[10px] uppercase tracking-[0.3em] hover:bg-foreground/90 transition-colors self-start sm:self-auto"
-        >
-          + Nueva Publicación
-        </button>
+      <header className="border-b border-black/10 pb-6">
+        <p className="text-[10px] uppercase tracking-[0.35em] text-foreground/45">
+          Social / IG
+        </p>
+        <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-light text-foreground">
+          Diario de Instagram
+        </h1>
+        <p className="mt-2 text-xs text-foreground/60 max-w-2xl leading-relaxed">
+          Espacio editorial permanente de {PERMANENT_INSTAGRAM_SLOTS} fotografías
+          en la portada. Puedes sustituir la imagen, el título o el enlace de cada
+          espacio y ajustar su orden.
+        </p>
       </header>
+
+      {!integrity.valid && integrity.error && (
+        <div
+          role="alert"
+          className="border border-accent-wine/40 bg-accent-wine/10 px-4 py-3.5 text-xs text-accent-wine leading-relaxed"
+        >
+          <strong>Error de integridad:</strong> {integrity.error}
+        </div>
+      )}
 
       {statusMessage && (
         <div
@@ -365,29 +239,18 @@ export default function InstagramClient({
       {posts.length === 0 ? (
         <div className="border border-dashed border-black/15 bg-[#faf7f2] p-12 text-center">
           <p className="text-xs uppercase tracking-[0.28em] text-foreground/50">
-            Aún no hay publicaciones de Instagram configuradas
+            No se encontraron espacios configurados en Sanity
           </p>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="mt-4 border border-black/20 px-5 py-2 text-[10px] uppercase tracking-[0.28em] text-foreground hover:bg-foreground hover:text-background transition-colors"
-          >
-            Agregar primera publicación
-          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {posts.map((post, index) => {
-            const activeRank = post.isActive ? ++activeRankCounter : null;
-            const visibleOnHome =
-              activeRank !== null && activeRank <= PUBLIC_INSTAGRAM_DISPLAY_LIMIT;
+            const slotNumber = index + 1;
 
             return (
               <article
                 key={post._id}
-                className={`border bg-[#faf7f2] flex flex-col overflow-hidden ${
-                  post.isActive ? "border-black/10" : "border-black/10 opacity-75"
-                }`}
+                className="border border-black/10 bg-[#faf7f2] flex flex-col overflow-hidden"
               >
                 <div className="relative aspect-square w-full bg-black/5 overflow-hidden border-b border-black/10">
                   {post.image?.url ? (
@@ -405,20 +268,8 @@ export default function InstagramClient({
                     </div>
                   )}
 
-                  <span
-                    className={`absolute top-2 left-2 px-2 py-0.5 text-[9px] uppercase tracking-[0.2em] ${
-                      visibleOnHome
-                        ? "bg-foreground text-accent-gold"
-                        : post.isActive
-                        ? "bg-amber-900/90 text-amber-50"
-                        : "bg-background/90 text-foreground/60 border border-black/15"
-                    }`}
-                  >
-                    {visibleOnHome
-                      ? `#${activeRank} En inicio`
-                      : post.isActive
-                      ? `#${activeRank} (>8)`
-                      : "Oculto"}
+                  <span className="absolute top-2 left-2 px-2 py-0.5 text-[9px] uppercase tracking-[0.2em] bg-foreground text-accent-gold">
+                    Espacio #{slotNumber}
                   </span>
 
                   {post.hasDraft && (
@@ -430,14 +281,12 @@ export default function InstagramClient({
 
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-serif text-lg font-light text-foreground truncate">
-                        {post.title}
-                      </h2>
-                      <span className="text-[9px] uppercase tracking-wider text-foreground/45 shrink-0">
-                        {formatDate(post.publishedAt ?? post._createdAt)}
-                      </span>
-                    </div>
+                    <h2 className="font-serif text-lg font-light text-foreground truncate">
+                      {post.title}
+                    </h2>
+                    <p className="text-[11px] text-foreground/50 whitespace-nowrap">
+                      {formatDate(post.publishedAt ?? post._createdAt)}
+                    </p>
                     <a
                       href={post.url}
                       target="_blank"
@@ -448,59 +297,38 @@ export default function InstagramClient({
                     </a>
                   </div>
 
-                  <div className="pt-3 border-t border-black/10 space-y-2">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={index === 0 || isBusy}
-                          onClick={() => handleSwapOrder(index, index - 1)}
-                          className="border border-black/15 px-2 py-1 text-xs text-foreground/70 hover:text-foreground disabled:opacity-30"
-                          title="Mover antes"
-                          aria-label="Mover antes"
-                        >
-                          ←
-                        </button>
-                        <button
-                          type="button"
-                          disabled={index === posts.length - 1 || isBusy}
-                          onClick={() => handleSwapOrder(index, index + 1)}
-                          className="border border-black/15 px-2 py-1 text-xs text-foreground/70 hover:text-foreground disabled:opacity-30"
-                          title="Mover después"
-                          aria-label="Mover después"
-                        >
-                          →
-                        </button>
-                      </div>
-
+                  <div className="pt-3 border-t border-black/10 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        disabled={isBusy}
-                        onClick={() => handleToggleActive(post)}
-                        className="border border-black/15 px-2.5 py-1 text-[9px] uppercase tracking-[0.2em] text-foreground/75 hover:bg-foreground hover:text-background transition-colors disabled:opacity-50"
+                        disabled={index === 0 || isBusy}
+                        onClick={() => handleSwapOrder(index, index - 1)}
+                        className="border border-black/15 px-2.5 py-1.5 text-xs text-foreground/70 hover:text-foreground disabled:opacity-30"
+                        title="Mover antes"
+                        aria-label={`Mover espacio ${slotNumber} antes`}
                       >
-                        {post.isActive ? "Ocultar" : "Activar"}
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === posts.length - 1 || isBusy}
+                        onClick={() => handleSwapOrder(index, index + 1)}
+                        className="border border-black/15 px-2.5 py-1.5 text-xs text-foreground/70 hover:text-foreground disabled:opacity-30"
+                        title="Mover después"
+                        aria-label={`Mover espacio ${slotNumber} después`}
+                      >
+                        →
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => openEditModal(post)}
-                        className="flex-1 bg-foreground text-background py-1.5 px-2 text-[9px] uppercase tracking-[0.22em] hover:bg-foreground/90 disabled:opacity-50"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => setDeleteTarget(post)}
-                        className="border border-accent-wine/30 py-1.5 px-2.5 text-[9px] uppercase tracking-[0.2em] text-accent-wine hover:bg-accent-wine hover:text-white transition-colors disabled:opacity-50"
-                      >
-                        Eliminar
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => openReplaceModal(post, slotNumber)}
+                      className="flex-1 bg-foreground text-background py-1.5 px-3 text-[10px] uppercase tracking-[0.22em] hover:bg-foreground/90 disabled:opacity-50"
+                    >
+                      Sustituir
+                    </button>
                   </div>
                 </div>
               </article>
@@ -509,40 +337,37 @@ export default function InstagramClient({
         </div>
       )}
 
-      {/* Create / Edit Modal */}
-      {modalMode && (
+      {/* Replace Slot Modal */}
+      {replacingPost && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={
-            modalMode === "create"
-              ? "Nueva publicación de Instagram"
-              : "Editar publicación de Instagram"
-          }
-          onClick={() => !isBusy && setModalMode(null)}
+          aria-label={`Sustituir Espacio #${replacingSlotNumber}`}
+          onClick={() => !isBusy && setReplacingPost(null)}
         >
           <div
             className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#faf7f2] border border-black/15 p-6 sm:p-8 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="font-serif text-2xl font-light text-foreground">
-              {modalMode === "create"
-                ? "Nueva Publicación de Instagram"
-                : "Editar Publicación"}
+            <p className="text-[10px] uppercase tracking-[0.3em] text-foreground/45">
+              Espacio #{replacingSlotNumber}
+            </p>
+            <h2 className="mt-1 font-serif text-2xl font-light text-foreground">
+              Sustituir Publicación
             </h2>
             <p className="mt-1 text-xs text-foreground/60">
-              Cada tarjeta muestra la imagen almacenada en Sanity y enlaza a la URL de
-              Instagram.
+              Reemplaza la fotografía o el enlace de este espacio permanente. Si la
+              imagen anterior no se usa en otro documento, se eliminará de Sanity.
             </p>
 
-            <form onSubmit={handleSubmitForm} className="mt-6 space-y-5">
+            <form onSubmit={handleSubmitReplace} className="mt-6 space-y-5">
               {/* Image preview & picker */}
               <div>
                 <span className="block text-[10px] uppercase tracking-[0.26em] text-foreground/60 mb-2">
-                  Imagen del Post (Sanity Asset)
+                  Fotografía del Espacio (Sanity Asset)
                 </span>
-                {selectedAsset || editingPost?.image?.url ? (
+                {selectedAsset || replacingPost.image?.url ? (
                   <div className="flex items-center gap-4 border border-black/15 bg-background p-3">
                     <div className="relative w-20 h-20 shrink-0 bg-black/5 overflow-hidden">
                       <SanityImage
@@ -552,7 +377,7 @@ export default function InstagramClient({
                                 url: selectedAsset.url,
                                 lqip: selectedAsset.lqip,
                               }
-                            : editingPost?.image
+                            : replacingPost.image
                         }
                         alt="Vista previa"
                         fill
@@ -564,14 +389,14 @@ export default function InstagramClient({
                       <p className="text-xs font-medium text-foreground truncate">
                         {selectedAsset
                           ? selectedAsset.originalFilename ?? selectedAsset._id
-                          : "Imagen actual"}
+                          : "Fotografía actual"}
                       </p>
                       <button
                         type="button"
                         onClick={() => setIsPickerOpen(true)}
                         className="mt-1.5 text-[10px] uppercase tracking-[0.22em] text-accent-gold hover:underline"
                       >
-                        Cambiar o subir imagen
+                        Elegir o subir nueva imagen
                       </button>
                     </div>
                   </div>
@@ -599,7 +424,7 @@ export default function InstagramClient({
                   required
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="Ej. Retrato Editorial #9"
+                  placeholder="Ej. Retrato Editorial"
                   className="w-full bg-background border border-black/15 px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-accent-gold"
                 />
               </div>
@@ -622,58 +447,21 @@ export default function InstagramClient({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                <div>
-                  <label
-                    htmlFor="ig-date"
-                    className="block text-[10px] uppercase tracking-[0.26em] text-foreground/60 mb-2"
-                  >
-                    Fecha de publicación (orden)
-                  </label>
-                  <input
-                    id="ig-date"
-                    type="date"
-                    value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full bg-background border border-black/15 px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-accent-gold"
-                  />
-                </div>
-
-                <label className="flex items-center gap-2.5 pt-5 cursor-pointer text-xs text-foreground/80">
-                  <input
-                    type="checkbox"
-                    checked={formActive}
-                    onChange={(e) => setFormActive(e.target.checked)}
-                    className="accent-foreground w-4 h-4"
-                  />
-                  <span>Mostrar en la portada</span>
-                </label>
-              </div>
-
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-black/10">
                 <button
                   type="button"
                   disabled={isBusy}
-                  onClick={() => setModalMode(null)}
+                  onClick={() => setReplacingPost(null)}
                   className="border border-black/15 px-4 py-2 text-[10px] uppercase tracking-[0.25em] text-foreground/70"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={
-                    isBusy ||
-                    !formTitle.trim() ||
-                    !formUrl.trim() ||
-                    (modalMode === "create" && !selectedAsset)
-                  }
+                  disabled={isBusy || !formTitle.trim() || !formUrl.trim()}
                   className="bg-foreground text-background px-5 py-2 text-[10px] uppercase tracking-[0.28em] hover:bg-foreground/90 disabled:opacity-50"
                 >
-                  {isBusy
-                    ? "Guardando..."
-                    : modalMode === "create"
-                    ? "Crear publicación"
-                    : "Guardar cambios"}
+                  {isBusy ? "Guardando..." : "Guardar sustitución"}
                 </button>
               </div>
             </form>
@@ -681,55 +469,11 @@ export default function InstagramClient({
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Eliminar publicación de Instagram"
-          onClick={() => !isBusy && setDeleteTarget(null)}
-        >
-          <div
-            className="w-full max-w-md bg-[#faf7f2] border border-black/15 p-6 shadow-lg space-y-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="font-serif text-2xl font-light text-foreground">
-              Eliminar publicación
-            </h2>
-            <p className="text-sm text-foreground/75 leading-relaxed">
-              ¿Seguro que deseas eliminar{" "}
-              <strong className="text-foreground">{deleteTarget.title}</strong>? Si su
-              imagen no está referenciada en otros documentos, el asset también se
-              eliminará permanentemente de Sanity.
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/10">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => setDeleteTarget(null)}
-                className="border border-black/15 px-4 py-2 text-[10px] uppercase tracking-[0.25em] text-foreground/70"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={handleConfirmDelete}
-                className="bg-accent-wine text-white px-5 py-2 text-[10px] uppercase tracking-[0.26em] hover:opacity-90 disabled:opacity-50"
-              >
-                {isBusy ? "Eliminando..." : "Confirmar eliminación"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <AssetPickerModal
         isOpen={isPickerOpen}
-        title="Seleccionar o subir imagen de Instagram"
+        title={`Seleccionar o subir imagen — Espacio #${replacingSlotNumber}`}
         selectedAssetId={
-          selectedAsset?._id ?? editingPost?.image?.asset?._ref
+          selectedAsset?._id ?? replacingPost?.image?.asset?._ref
         }
         onSelect={(asset) => {
           setSelectedAsset(asset);

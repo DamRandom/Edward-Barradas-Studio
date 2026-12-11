@@ -97,34 +97,3 @@ export async function getOrBootstrapAdminCredentials(): Promise<StoredAdminCrede
 
   return getStoredAdminCredentials();
 }
-
-/**
- * Persists a rotated password hash and increments sessionVersion using
- * optimistic concurrency (_rev) so all existing sessions are immediately invalidated.
- */
-export async function rotateAdminPassword(params: {
-  currentRev: string;
-  currentSessionVersion: number;
-  newPasswordHash: string;
-}): Promise<StoredAdminCredentials> {
-  const docId = getAdminCredentialsDocId();
-  const writeClient = getSanityWriteClient();
-  const nextSessionVersion = params.currentSessionVersion + 1;
-
-  await writeClient
-    .patch(docId)
-    .ifRevisionId(params.currentRev)
-    .set({
-      passwordHash: params.newPasswordHash,
-      sessionVersion: nextSessionVersion,
-      updatedAt: new Date().toISOString(),
-    })
-    .commit();
-
-  const updated = await getStoredAdminCredentials();
-  if (!updated) {
-    throw new Error("Failed to read updated administrator credentials.");
-  }
-
-  return updated;
-}
